@@ -434,3 +434,58 @@ func TestNotFoundPageLinksDownloadsDirectly(t *testing.T) {
 		t.Fatal("unknown codes must not be counted")
 	}
 }
+
+func quotePost() store.Preview {
+	p := publicPost()
+	p.Image = nil
+	p.Quoted = &store.Quoted{
+		Available: true,
+		Author:    store.Author{Username: "budi", DisplayName: "Budi <B>", Verified: true, AvatarPath: "b/avatar.jpg"},
+		Body:      `Analisa $TLKM <b>kuartal</b>`,
+		Truncated: true,
+		CreatedAt: time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC),
+		Image:     &store.Image{Path: "posts/b/chart.png", Width: 1600, Height: 800},
+	}
+	return p
+}
+
+func TestQuotedPostIsShownWithItsOwnImages(t *testing.T) {
+	src := &fakeSource{settings: readySettings(), previews: map[string]store.Preview{code: quotePost()}}
+	s := newServer(src)
+	body := get(t, s, http.MethodGet, "/p/"+code).Body.String()
+	for _, want := range []string{
+		`<div class="quote">`,
+		`<span class="name">Budi &lt;B&gt;`,
+		`<span class="sr">Terverifikasi</span>`,
+		`@budi · 20 Nov 2026`,
+		`Analisa <span class="tag">$TLKM</span> &lt;b&gt;kuartal&lt;/b&gt;…`,
+		`src="/p/` + code + `/quote-avatar"`,
+		`src="/p/` + code + `/quote-image" alt="" width="1200" height="600"`,
+		`<meta property="og:image" content="https://share.olt.test/p/` + code + `/quote-image">`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page is missing %q", want)
+		}
+	}
+	if rec := get(t, s, http.MethodGet, "/p/"+code+"/quote-image"); rec.Code != http.StatusOK || src.imagePath != "posts/b/chart.png" {
+		t.Fatalf("quote image status = %d path = %q", rec.Code, src.imagePath)
+	}
+	if rec := get(t, s, http.MethodGet, "/p/"+code+"/quote-avatar"); rec.Code != http.StatusOK || src.avatarPath != "b/avatar.jpg" {
+		t.Fatalf("quote avatar status = %d path = %q", rec.Code, src.avatarPath)
+	}
+}
+
+func TestUnavailableQuoteShowsNoContent(t *testing.T) {
+	p := publicPost()
+	p.Quoted = &store.Quoted{Available: false, Author: store.Author{Username: "rahasia"}, Body: "isi rahasia"}
+	s := newServer(&fakeSource{settings: readySettings(), previews: map[string]store.Preview{code: p}})
+	body := get(t, s, http.MethodGet, "/p/"+code).Body.String()
+	if !strings.Contains(body, "Postingan yang dikutip tidak tersedia.") || strings.Contains(body, "rahasia") {
+		t.Fatalf("unavailable quote leaked or is missing: %s", body)
+	}
+	for _, path := range []string{"/p/" + code + "/quote-image", "/p/" + code + "/quote-avatar"} {
+		if rec := get(t, s, http.MethodGet, path); rec.Code != http.StatusNotFound {
+			t.Errorf("%s status = %d", path, rec.Code)
+		}
+	}
+}

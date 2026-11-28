@@ -156,11 +156,11 @@ func (s *Server) route(w *recorder, r *http.Request) string {
 		case "":
 			s.page(ctx, w, r, code)
 			return routePage
-		case "image":
-			s.image(ctx, w, code, false)
+		case "image", "quote-image":
+			s.image(ctx, w, code, sub)
 			return routeImage
-		case "avatar":
-			s.image(ctx, w, code, true)
+		case "avatar", "quote-avatar":
+			s.image(ctx, w, code, sub)
 			return routeAvatar
 		}
 		if kind, ok := strings.CutPrefix(sub, "get/"); ok {
@@ -389,21 +389,21 @@ func (s *Server) page(ctx context.Context, w http.ResponseWriter, r *http.Reques
 		Comments:    max(preview.CommentCount, 0),
 		Stocks:      stocks(preview.Stocks),
 	}
-	switch {
-	case author.Official:
-		post.Badge = "Resmi"
-	case author.Verified:
-		post.Badge = "Terverifikasi"
-	}
+	post.Badge = badge(author)
 	if author.AvatarPath != "" {
 		post.AvatarURL = "/p/" + code + "/avatar"
 	}
-	if preview.Image != nil && preview.Image.Path != "" {
+	post.Quote = s.quote(code, preview.Quoted)
+	switch {
+	case preview.Image != nil && preview.Image.Path != "":
 		post.ImageURL = "/p/" + code + "/image"
 		post.ImageWidth, post.ImageHeight = scaled(preview.Image.Width, preview.Image.Height, s.opts.ImageWidth)
 		base.OGImageURL = link + "/image"
 		base.OGImageW, base.OGImageH = post.ImageWidth, post.ImageHeight
-	} else if post.AvatarURL != "" {
+	case post.Quote != nil && post.Quote.ImageURL != "":
+		base.OGImageURL = link + "/quote-image"
+		base.OGImageW, base.OGImageH = post.Quote.ImageWidth, post.Quote.ImageHeight
+	case post.AvatarURL != "":
 		base.OGImageURL = link + "/avatar"
 	}
 	base.Post = post
@@ -473,6 +473,52 @@ func tracked(links []page.Link, code string) []page.Link {
 	return out
 }
 
+func badge(author store.Author) string {
+	switch {
+	case author.Official:
+		return "Resmi"
+	case author.Verified:
+		return "Terverifikasi"
+	}
+	return ""
+}
+
+func (s *Server) quote(code string, quoted *store.Quoted) *page.Quote {
+	if quoted == nil {
+		return nil
+	}
+	if !quoted.Available {
+		return &page.Quote{}
+	}
+	author := quoted.Author
+	name := author.DisplayName
+	if name == "" {
+		name = author.Username
+	}
+	body := quoted.Body
+	if quoted.Truncated && body != "" {
+		body += "…"
+	}
+	out := &page.Quote{
+		Available:   true,
+		DisplayName: name,
+		Username:    author.Username,
+		Badge:       badge(author),
+		Initials:    page.Initials(name),
+		Body:        page.Segments(body),
+		More:        quoted.Truncated && body != "",
+		Date:        page.Date(quoted.CreatedAt),
+	}
+	if author.AvatarPath != "" {
+		out.AvatarURL = "/p/" + code + "/quote-avatar"
+	}
+	if quoted.Image != nil && quoted.Image.Path != "" {
+		out.ImageURL = "/p/" + code + "/quote-image"
+		out.ImageWidth, out.ImageHeight = scaled(quoted.Image.Width, quoted.Image.Height, s.opts.ImageWidth)
+	}
+	return out
+}
+
 func (s *Server) renderUnavailable(w http.ResponseWriter) {
 	w.Header().Set("Retry-After", "10")
 	s.render(w, http.StatusServiceUnavailable, page.Data{
@@ -506,7 +552,28 @@ func (s *Server) render(w http.ResponseWriter, status int, data page.Data) {
 	_, _ = w.Write(body)
 }
 
-func (s *Server) image(ctx context.Context, w http.ResponseWriter, code string, avatar bool) {
+func imagePath(preview store.Preview, kind string) string {
+	switch kind {
+	case "avatar":
+		return preview.Author.AvatarPath
+	case "image":
+		if preview.Image != nil {
+			return preview.Image.Path
+		}
+	case "quote-avatar":
+		if preview.Quoted != nil && preview.Quoted.Available {
+			return preview.Quoted.Author.AvatarPath
+		}
+	case "quote-image":
+		if preview.Quoted != nil && preview.Quoted.Available && preview.Quoted.Image != nil {
+			return preview.Quoted.Image.Path
+		}
+	}
+	return ""
+}
+
+func (s *Server) image(ctx context.Context, w http.ResponseWriter, code, kind string) {
+	avatar := kind == "avatar" || kind == "quote-avatar"
 	settings, err := s.loadSettings(ctx)
 	if err != nil {
 		unavailable(w)
@@ -525,13 +592,7 @@ func (s *Server) image(ctx context.Context, w http.ResponseWriter, code string, 
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	path := preview.Author.AvatarPath
-	if !avatar {
-		path = ""
-		if preview.Image != nil {
-			path = preview.Image.Path
-		}
-	}
+	path := imagePath(preview, kind)
 	if path == "" {
 		http.Error(w, "not found", http.StatusNotFound)
 		return

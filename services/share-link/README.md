@@ -1,6 +1,6 @@
 # share-link
 
-Halaman publik untuk tautan berbagi post (versi **0.1.5**). Setiap post yang dibagikan mendapat kode pendek 10 karakter. Tautannya berbentuk `https://<domain tautan>/p/<kode>`. Layanan ini hanya memakai Go standard library, berjalan di image distroless nonroot, dan punya subcommand `healthcheck`. Migrasi: `0207_post_share_links.sql`, `0208_share_links_macos.sql` (tautan unduh Mac), `0209_app_identity.sql` (identitas aplikasi dipindah ke Integrasi aplikasi), dan `0212_share_link_stats.sql` (statistik), tes `184_post_share_links_test.sql`, `185_app_identity_test.sql`, dan `188_share_link_stats_test.sql`.
+Halaman publik untuk tautan berbagi post (versi **0.1.6**). Setiap post yang dibagikan mendapat kode pendek 10 karakter. Tautannya berbentuk `https://<domain tautan>/p/<kode>`. Layanan ini hanya memakai Go standard library, berjalan di image distroless nonroot, dan punya subcommand `healthcheck`. Migrasi: `0207_post_share_links.sql`, `0208_share_links_macos.sql` (tautan unduh Mac), `0209_app_identity.sql` (identitas aplikasi dipindah ke Integrasi aplikasi), `0212_share_link_stats.sql` (statistik), `0215_share_link_stats_range.sql` (statistik per rentang tanggal), dan `0216_share_preview_quotes.sql` (post yang dikutip), tes `184_post_share_links_test.sql`, `185_app_identity_test.sql`, `188_share_link_stats_test.sql`, `191_share_link_stats_range_test.sql`, dan `192_share_preview_quotes_test.sql`.
 
 ```
 Tautan diklik ──▶ HP dengan aplikasi terpasang: Android App Links / iOS Universal Links langsung membuka aplikasi
@@ -18,6 +18,7 @@ Tautan diklik ──▶ HP dengan aplikasi terpasang: Android App Links / iOS Un
 | `GET /p/<kode>` | Halaman HTML berbahasa Indonesia. Isinya kartu post (nama, @username, label Resmi/Terverifikasi, tanggal WIB, cuplikan teks maks. 300 karakter, gambar pertama, jumlah suka/komentar), tombol **Buka di aplikasi** (`<skema>://p/<kode>`), dan tombol unduh (Play Store, App Store, Windows, Mac) yang diisi di Hub. Tag Open Graph dan Twitter Card dipakai untuk kartu pratinjau di WhatsApp, Telegram, X, dan lainnya. Di Windows dan Mac (Chrome, Edge, Firefox), halaman langsung mencoba membuka aplikasi lewat skema itu, lalu browser menanyakan "Buka aplikasi?". Di Safari Mac pengguna mengetuk tombolnya sendiri, karena Safari menampilkan error bila aplikasinya belum terpasang. HP dan iPad tidak dibuka otomatis |
 | `GET /p/<kode>/image` | Gambar pertama post. Diambil dari bucket privat `attachments` lewat `render/image/authenticated` dengan lebar maks. `IMAGE_WIDTH`, lalu di-cache 1 jam |
 | `GET /p/<kode>/avatar` | Avatar penulis 160×160 dari bucket publik `avatars` |
+| `GET /p/<kode>/quote-image`, `GET /p/<kode>/quote-avatar` | Gambar pertama dan avatar penulis post yang dikutip (bila post ini kutipan). Hanya tersedia bila post yang dikutip masih tampil. Post yang dikutip lalu dihapus, ditahan, atau milik akun ter-ban tampil sebagai "Postingan yang dikutip tidak tersedia" tanpa nama dan isi |
 | `GET /p/<kode>/get/<platform>` | `android`, `ios`, `windows`, atau `mac`. Mencatat satu unduhan lalu redirect 302 ke tautan unduh dari Hub. Tautan unduh di halaman post mengarah ke sini; halaman 404 tetap memakai tautan langsung |
 | `POST /p/<kode>/open` | Dikirim script halaman (`navigator.sendBeacon`) saat tombol **Buka di …**, **Baca selengkapnya**, atau chip saham diketuk. Dijawab 204. Percobaan buka otomatis di Windows/Mac tidak dihitung |
 | `GET /.well-known/assetlinks.json` | Digital Asset Links Android (package + fingerprint SHA-256). Jawabannya 404 bila belum ada aplikasi Android |
@@ -49,7 +50,8 @@ File `.well-known` tetap dilayani walau tautan dimatikan, supaya verifikasi apli
 | `cs_api.share_links()` / `cs_api.admin_save_share_links(p_config)` | Khusus Super Admin (Hub), divalidasi dan tercatat di audit `setting.share_links` (sebelum/sesudah) |
 | `private.post_share_daily` (0212) | Hitungan per `post_id` per hari: `views`, `previews`, `opens`, `app_opens`, `android`, `ios`, `windows`, `mac`. Ikut terhapus bila post dihapus permanen |
 | `public.share_link_record_stats(p_rows)` (0212) | Khusus `service_role`. Maks. 5000 baris `{code, views, previews, opens, android, ios, windows, mac}`. Kode tak dikenal diabaikan, nilai negatif dianggap 0 |
-| `cs_api.share_link_stats(p_days)` (0212) | Khusus Super Admin. `p_days` 7/30/90: total, deret harian, dan 10 post teratas. Tampil di Hub **Tautan berbagi → Statistik** |
+| `cs_api.share_link_stats_range(p_from, p_to)` (0215) | Khusus Super Admin. Rentang tanggal maks. 366 hari: total, deret harian, dan 10 post teratas. Tampil di Hub **Komunitas → Analitik → Tautan berbagi** dan mengikuti rentang halaman itu. `cs_api.share_link_stats(p_days)` (0212, 7/30/90 hari) tetap ada |
+| `share_post_preview` → `quoted` (0216) | `null` untuk post biasa. Untuk kutipan: `{available, author, body (maks. 280), truncated, created_at, image}`, atau `{available: false}` bila post yang dikutip tidak boleh tampil |
 | `get_client_config` | Flag `post_links` = tautan aktif dan domain sudah diisi. Library hanya menampilkan menu tautan bila flag ini menyala |
 
 ## Konfigurasi
