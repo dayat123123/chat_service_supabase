@@ -6,6 +6,14 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 28 November 2026
 
+### Hub lebih tertata, statistik tautan pindah ke Analitik, kutipan di halaman tautan (migrasi `0215`–`0216`, `share-link` 0.1.6, Hub)
+
+- **Statistik tautan berbagi** pindah dari Pengaturan ke **Komunitas → Analitik → Tautan berbagi** dan kini mengikuti rentang tanggal halaman Analitik (termasuk rentang kustom, maks. 366 hari; migrasi `0215`). Pengaturan → Tautan berbagi hanya berisi pengaturan dan tombol **Buka Analitik**.
+- **Tab Komunitas dikelompokkan**: **Konten** (Postingan resmi, Riset, Notifikasi, Akun resmi), **Pengawasan** (Moderasi, Room saham), **Aplikasi** (Indeks, Fitur & versi, Tab Stream), dan **Analitik**. Ringkasan angka di atas tab hanya tampil di Konten dan Pengawasan.
+- **Menu Kepatuhan ▾ dikelompokkan**: Pengaduan nasabah, Aturan, dan Catatan & bukti.
+- **Halaman tautan berbagi** kini menampilkan **post yang dikutip** sebagai kartu kecil di dalam post (nama, tanggal, isi, dan gambar pertama; migrasi `0216`). Bila post yang dikutip sudah dihapus atau disembunyikan, yang tampil hanya "Postingan yang dikutip tidak tersedia". Tampilannya juga dirapikan: post berada di satu lembar putih di atas latar abu-abu muda, lebih mudah dibaca di HP.
+- **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`).
+
 ### Kutip post (migrasi `0214`, `rendezvous_community` 1.67.0)
 
 - Nasabah bisa **mengutip** post orang lain: membagikan ulang post itu ke feed sendiri dengan komentar. Post asli tampil sebagai kartu kecil di bawah komentar dan bisa diketuk.

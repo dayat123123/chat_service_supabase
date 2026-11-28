@@ -76,6 +76,16 @@ type Preview struct {
 	CommentCount int       `json:"comment_count"`
 	Image        *Image    `json:"image"`
 	Stocks       []Stock   `json:"stocks"`
+	Quoted       *Quoted   `json:"quoted"`
+}
+
+type Quoted struct {
+	Available bool      `json:"available"`
+	Author    Author    `json:"author"`
+	Body      string    `json:"body"`
+	Truncated bool      `json:"truncated"`
+	CreatedAt time.Time `json:"created_at"`
+	Image     *Image    `json:"image"`
 }
 
 type Stock struct {
