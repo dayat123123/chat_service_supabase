@@ -77,7 +77,7 @@ Menu di bar atas mengikuti peran dan izin. Satu akun bisa punya lebih dari satu 
 | **Bukti** | – | Hanya baca, lewat Ctrl K | Ya | – | – | – |
 | **Retensi data** | – | Lewat Ctrl K: menyetujui perubahan, menahan data, dan **Jalankan sekarang** | Ya | – | – | – |
 
-Akun Kepatuhan yang juga punya menu lain (misalnya Super Admin) melihat menu Kepatuhan sebagai satu menu bertingkat **Kepatuhan ▾** supaya bilah atas tidak terpotong. Akun yang hanya Kepatuhan melihatnya berjajar.
+Akun Kepatuhan yang juga punya menu lain (misalnya Super Admin) melihat menu Kepatuhan sebagai satu menu bertingkat **Kepatuhan ▾** supaya bilah atas tidak terpotong. Isinya dikelompokkan: **Pengaduan nasabah** (Ringkasan, Kasus, Tenggat pengaduan), **Aturan** (Kebijakan konten, Dokumen hukum, Retensi data), dan **Catatan & bukti** (Jejak Audit, Bukti). Akun yang hanya Kepatuhan melihatnya berjajar.
 
 Bila akun tidak punya menu sama sekali, Hub menampilkan **Peran akun ini belum punya menu di web CS. Hubungi Super Admin.**
 
@@ -479,6 +479,7 @@ Bila aktif, nasabah bisa menyalin atau membagikan tautan post (`https://<domain>
 - **Tampilkan isi postingan di pratinjau**: nama penulis, cuplikan teks, dan gambar pertama tampil di halaman dan kartu WhatsApp. Post yang dihapus atau disembunyikan tidak pernah ditampilkan. Matikan bila isi post tidak boleh terlihat tanpa login.
 - **Aplikasi**: ringkasan nama, skema utama, aplikasi Android/iOS/Mac, dan tautan unduh. Semuanya diatur di **Integrasi aplikasi** (tombol **Atur di Integrasi aplikasi**).
 - **Status**: jumlah post yang sudah punya tautan, contoh tautan, dan alamat file verifikasi untuk dicek tim aplikasi.
+- **Statistik**: ada di **Komunitas → Analitik → Tautan berbagi** (lihat 3.6). Kartu di sini hanya berisi tombol **Buka Analitik**.
 
 #### API Integrasi
 
@@ -600,6 +601,8 @@ Data koneksi untuk tim aplikasi OLT ada di **Pengaturan → Integrasi → Integr
 ### 3.6 Analitik komunitas
 
 Super Admin selalu punya tab **Analitik** di menu **Komunitas**: pengguna aktif harian (DAU, WAU, MAU), konten, retensi mingguan, **Saham paling dibahas**, dan **Dari sosial ke order**. Data ini tidak memuat teks pengguna.
+
+Bagian **Tautan berbagi** di tab yang sama mengikuti rentang tanggal di atas halaman. Isinya: jumlah halaman tautan dilihat (pratinjau WhatsApp/Telegram/bot dihitung terpisah), tombol **Buka di …** diketuk, tautan yang langsung membuka aplikasi, unduhan per platform, grafik per hari, dan 10 postingan yang paling banyak dibuka. Yang disimpan hanya hitungan per hari, tanpa IP atau data pengunjung.
 
 ## 4. Untuk Kepatuhan
 
@@ -736,6 +739,17 @@ Batas berapa lama post, komentar, chat, chat CS, arsip, notifikasi, dan log disi
 - Konten yang dilaporkan, sedang dibanding, legal hold di Bukti, dan post resmi perusahaan tidak pernah dihapus penjaga.
 
 ## 5. Untuk moderator Komunitas
+
+Tab di menu **Komunitas** dikelompokkan supaya mudah dicari. Tab yang tampil tetap mengikuti izin masing-masing staf:
+
+| Kelompok | Tab |
+|---|---|
+| **Konten** | Postingan resmi, Riset, Notifikasi, Akun resmi |
+| **Pengawasan** | Moderasi, Room saham |
+| **Aplikasi** | Indeks, Fitur & versi, Tab Stream |
+| **Analitik** | Analitik (Super Admin), termasuk statistik tautan berbagi |
+
+Ringkasan angka di atas tab (postingan menunggu persetujuan, terjadwal, notifikasi menunggu, laporan terbuka) hanya tampil di kelompok **Konten** dan **Pengawasan**.
 
 Menu **Komunitas** mengelola stream komunitas di aplikasi nasabah. Tab yang tampil mengikuti **Izin Komunitas** Anda:
 
