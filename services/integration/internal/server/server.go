@@ -26,6 +26,7 @@ import (
 const (
 	MaxMessages = 500
 	MaxPosts    = 50
+	MaxPrices   = 1000
 
 	degradedAfter = 3
 )
@@ -33,6 +34,7 @@ const (
 type Store interface {
 	Notify(ctx context.Context, keyID string, messages json.RawMessage, ip string) (json.RawMessage, error)
 	BotPosts(ctx context.Context, keyID string, posts json.RawMessage, ip string) (json.RawMessage, error)
+	MarketPrices(ctx context.Context, keyID string, prices json.RawMessage, ip string) (json.RawMessage, error)
 	SystemHealth(ctx context.Context, keyID, ip string) (json.RawMessage, error)
 	SystemNodes(ctx context.Context, keyID, ip string) (json.RawMessage, error)
 }
@@ -70,6 +72,7 @@ type Server struct {
 	opts      Options
 	notify    endpoint
 	botPosts  endpoint
+	market    endpoint
 	health    endpoint
 	nodes     endpoint
 	slots     chan struct{}
@@ -108,6 +111,8 @@ func New(opts Options) *Server {
 		call: opts.Store.Notify}
 	s.botPosts = endpoint{name: "bot_posts", scope: keys.ScopeBotPost, method: http.MethodPost, field: "posts", max: MaxPosts,
 		call: opts.Store.BotPosts}
+	s.market = endpoint{name: "market_prices", scope: keys.ScopeMarketData, method: http.MethodPost, field: "prices", max: MaxPrices,
+		call: opts.Store.MarketPrices}
 	s.health = endpoint{name: "system_health", scope: keys.ScopeHealthRead, method: http.MethodGet, read: opts.Store.SystemHealth}
 	s.nodes = endpoint{name: "system_nodes", scope: keys.ScopeHealthRead, method: http.MethodGet, read: opts.Store.SystemNodes}
 	s.lastError.Store("")
@@ -136,6 +141,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ep = &s.notify
 	case "/bot/posts":
 		ep = &s.botPosts
+	case "/market/daily-prices":
+		ep = &s.market
 	case "/system/health":
 		ep = &s.health
 	case "/system/nodes":
@@ -350,6 +357,9 @@ func (s *Server) record(endpoint string, res outcome, elapsed time.Duration) {
 	if res.key != nil {
 		s.handled++
 		s.duration += elapsed.Seconds()
+	}
+	if endpoint == s.market.name {
+		return
 	}
 	target := s.messages
 	if endpoint == s.botPosts.name {

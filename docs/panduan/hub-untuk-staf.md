@@ -746,7 +746,7 @@ Tab di menu **Komunitas** dikelompokkan supaya mudah dicari. Tab yang tampil tet
 | Kelompok | Tab |
 |---|---|
 | **Konten** | Postingan resmi, Riset, Notifikasi, Akun resmi |
-| **Pengawasan** | Moderasi, Room saham |
+| **Pengawasan** | Moderasi, Room saham, Jejak ide |
 | **Aplikasi** | Indeks, Fitur & versi, Tab Stream |
 | **Analitik** | Analitik (Super Admin), termasuk statistik tautan berbagi |
 
@@ -849,6 +849,17 @@ Catatan:
 6. **Moderator room**: cari nasabah tepercaya lalu klik **Tunjuk** untuk menjadikannya moderator room (bisa menyembunyikan pesan, membisukan anggota sementara, dan eskalasi ke staf). Pantau **Log aksi moderator**; aksi yang keliru bisa **Batalkan**. **Copot** moderator yang menyalahgunakan haknya. Syarat dan batas moderator room hanya diubah Kepatuhan atau Super Admin.
 
 Saat jam ramai atau gangguan kapasitas, moderator bisa menyalakan slow mode di room saham yang ramai.
+
+### 5.4a Jejak ide (tab **Jejak ide**, izin Moderasi konten atau Super Admin)
+
+Nasabah bisa menambah kartu ide di postingan: saham, **bullish** atau **bearish**, target dan harga batas (opsional), dan jangka (bawaan 5, 20, atau 60 hari bursa). Server menilai hasilnya dari harga harian yang dikirim OLT. Di aplikasi yang tampil hanya hasil per ide (tercapai, menyentuh batas, jangka berakhir, ditutup penulis, atau tidak dinilai), tanpa skor akurasi atau peringkat, dengan label "Catatan pengguna, bukan rekomendasi investasi".
+
+- **Data harga**: hari bursa terakhir yang diterima, jumlah saham, dan waktu terima. Bila fitur aktif tetapi data tidak masuk lebih dari 3 hari, ide berhenti dinilai; hubungi tim OLT.
+- **Lonjakan harga perlu ditinjau**: perubahan harga ≥45% dalam sehari (di atas batas auto rejection BEI) pada saham yang punya ide aktif. Biasanya stock split, reverse stock split, atau aksi korporasi lain. Cek pengumuman di situs BEI, lalu pilih **Aksi korporasi** (ide yang terkena tidak dinilai) atau **Bukan aksi korporasi** (penilaian lanjut). Bila tidak ditinjau sampai batas waktunya (bawaan 7 hari), ide yang terkena dibatalkan otomatis.
+- **Daftar ide**: saring per status atau kode saham. **Batalkan ide** untuk ide yang dipakai memancing pompom atau menyesatkan, dengan alasan yang tercatat di Jejak Audit. Penulis dan pengikut mendapat notifikasi "tidak dinilai". Bila postingannya juga melanggar, tangani lewat **Moderasi** seperti biasa; menyembunyikan atau menghapus postingan otomatis membatalkan idenya.
+- **Pengaturan** (Super Admin, terkunci): aktif/mati (bawaan **mati**), batas ide aktif per orang (bawaan 20), batas ide yang diikuti (100), batas waktu harga acuan (15:50 WIB, sebelum pre-closing), pilihan jangka, ambang lonjakan harga (45%), batas tinjau lonjakan (7 hari), dan saham yang dikecualikan. Akun baru dan saham di Papan Pemantauan Khusus tidak bisa membuat ide.
+
+Data harga dikirim OLT dengan API key berizin **Kirim harga harian** (Pengaturan → API Integrasi). Panduan untuk tim OLT ada di `docs/integration/harga-pasar.md`.
 
 ### 5.5 Akun resmi (tab **Akun resmi**, izin Kelola akun resmi)
 

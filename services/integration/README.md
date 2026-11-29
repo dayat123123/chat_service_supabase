@@ -1,6 +1,6 @@
 # integration
 
-Gateway integrasi untuk sistem OLT dan aplikasi internal (versi **0.3.0**). Menerima notifikasi transaksi dari notifEngine (`POST /notify/messages`) dan postingan bot resmi (`POST /bot/posts`), serta melayani kesehatan sistem untuk aplikasi lain (`GET /system/health`, `GET /system/nodes`, izin `health_read`, sejak 0.3.0). Setiap request memeriksa API key integrasi, lalu diteruskan ke RPC database. Push dikirim lewat antrean yang sudah ada (`private.push_enqueue` → notifier → FCM). Kontrak untuk tim OLT: [docs/integration/README.md](../../docs/integration/README.md). Migrasi: `0068_integration.sql`, `0086_notify_targets.sql` (target siaran, kotak notifikasi, kategori), `0189_integration_health_read.sql` (izin `health_read`).
+Gateway integrasi untuk sistem OLT dan aplikasi internal (versi **0.4.0**). Menerima notifikasi transaksi dari notifEngine (`POST /notify/messages`) dan postingan bot resmi (`POST /bot/posts`), melayani kesehatan sistem untuk aplikasi lain (`GET /system/health`, `GET /system/nodes`, izin `health_read`, sejak 0.3.0), serta menerima harga harian saham untuk Jejak ide (`POST /market/daily-prices`, izin `market_data`, maks. 1.000 baris, sejak 0.4.0; panduan [harga-pasar.md](../../docs/integration/harga-pasar.md)). Setiap request memeriksa API key integrasi, lalu diteruskan ke RPC database. Push dikirim lewat antrean yang sudah ada (`private.push_enqueue` → notifier → FCM). Kontrak untuk tim OLT: [docs/integration/README.md](../../docs/integration/README.md). Migrasi: `0068_integration.sql`, `0086_notify_targets.sql` (target siaran, kotak notifikasi, kategori), `0189_integration_health_read.sql` (izin `health_read`), `0218_post_ideas.sql` (izin `market_data`).
 
 Hanya Go standard library. Image distroless nonroot, subcommand `healthcheck`.
 
@@ -19,21 +19,21 @@ notifEngine ──HTTPS──▶ Traefik ──▶ Kong /integration/v1/* (apike
 1. **IP klien** diambil seperti auth-bridge: `X-Forwarded-For` hanya dipercaya dari `TRUSTED_PROXIES` (Kong/Traefik). IP klien = hop paling kanan yang bukan proxy; bila semua hop privat (notifEngine di LAN), dipakai hop paling kiri. Traefik membuang XFF kiriman internet.
 2. **Batas gagal-auth:** lebih dari `AUTH_FAILURES_PER_MINUTE` key salah/hilang dari satu IP → `429 too_many_auth_failures` tanpa menyentuh database.
 3. **API key** dari `Authorization: Bearer oik_…`. Format diperiksa lokal (`oik_` + `[A-Za-z0-9_-]`, ≤ 200), lalu hanya **hash SHA-256**-nya yang dikirim ke `public.integration_authenticate(p_key_hash, p_ip)`. Hasilnya di-cache per (hash, IP) selama `KEY_CACHE_TTL`; key tidak dikenal di-cache maks 10 detik; error database tidak di-cache. Key tidak pernah ditulis ke log, metrik, atau database.
-4. **IP** di luar `allowed_cidrs` key → `403 ip_not_allowed`. **Scope**: `/notify/messages` butuh `notify`, `/bot/posts` butuh `bot_post`, `/system/health` dan `/system/nodes` butuh `health_read` → `403 scope_forbidden`. Pesan dengan `target` selain `cust_id` dan `olt_user_id` (siaran) butuh izin tambahan `notify_broadcast`; tanpa izin itu pesan tersebut dijawab per pesan `invalid` + `scope_forbidden` oleh database, pesan lain dalam batch tetap diproses.
+4. **IP** di luar `allowed_cidrs` key → `403 ip_not_allowed`. **Scope**: `/notify/messages` butuh `notify`, `/bot/posts` butuh `bot_post`, `/system/health` dan `/system/nodes` butuh `health_read`, `/market/daily-prices` butuh `market_data` → `403 scope_forbidden`. Pesan dengan `target` selain `cust_id` dan `olt_user_id` (siaran) butuh izin tambahan `notify_broadcast`; tanpa izin itu pesan tersebut dijawab per pesan `invalid` + `scope_forbidden` oleh database, pesan lain dalam batch tetap diproses.
 5. **Rate limit** per key: `rate_limit_per_minute` request per menit (jendela tetap, per instance) → `429 rate_limited` + `Retry-After`.
 6. **Body**: satu objek JSON (`MAX_BODY_BYTES`, default 2 MiB → `413 body_too_large`), `messages` array 1–500 atau `posts` array 1–50 (`400 invalid_batch`). Isi tiap item divalidasi di database (satu sumber aturan).
 7. **Slot database**: maks `MAX_CONCURRENT` batch paralel; menunggu slot > 5 detik → `503 busy` (`Retry-After: 2`).
 8. RPC dipanggil dengan JWT `service_role` 60 detik. Database memeriksa ulang key (aktif, scope, CIDR), jadi key yang dicabut langsung ditolak walau masih di cache; jawaban `401` dari database juga menghapus cache key itu.
 9. Respons RPC (hasil per pesan) diteruskan apa adanya dengan `200`. Database tidak terjangkau → `503 unavailable` (`Retry-After: 5`).
 
-Port 8080 hanya melayani empat path: `POST /notify/messages`, `POST /bot/posts`, `GET /system/health`, dan `GET /system/nodes` (metode lain `405` dengan header `Allow`, path lain `404`). Dua path `GET` tidak membaca body dan langsung memanggil `public.integration_system_health` / `public.integration_system_nodes`; respons database diteruskan apa adanya dengan `Cache-Control: no-store`. Setiap respons membawa `X-Request-Id` (dari klien bila `[A-Za-z0-9._-]{1,64}`). Log JSON per request: endpoint, status, kode, IP, `key_id`, `key_prefix`, jumlah item, ringkasan hasil, durasi. Isi pesan dan cust id tidak dicatat.
+Port 8080 hanya melayani lima path: `POST /notify/messages`, `POST /bot/posts`, `POST /market/daily-prices`, `GET /system/health`, dan `GET /system/nodes` (metode lain `405` dengan header `Allow`, path lain `404`). Dua path `GET` tidak membaca body dan langsung memanggil `public.integration_system_health` / `public.integration_system_nodes`; respons database diteruskan apa adanya dengan `Cache-Control: no-store`. Setiap respons membawa `X-Request-Id` (dari klien bila `[A-Za-z0-9._-]{1,64}`). Log JSON per request: endpoint, status, kode, IP, `key_id`, `key_prefix`, jumlah item, ringkasan hasil, durasi. Isi pesan dan cust id tidak dicatat.
 
 ## Database (migrasi 0068, 0086)
 
 | Objek | Isi |
 |---|---|
 | `private.account_links` | `cust_id` (huruf besar) ↔ `profile_id`, `seen_at`. Diisi auth-bridge dari klaim `accounts` lewat `public.set_olt_account_links(p_profile_id, p_accounts)` (service_role, ganti seluruh set, maks 50). Dihapus trigger `profiles_70_account_links_forget` saat akun dihapus; kedaluwarsa setelah `integration.account_link_days` |
-| `private.integration_keys` | Nama, prefix 8 karakter, hash SHA-256, `scopes` ⊂ {`notify`, `notify_broadcast`, `bot_post`, `health_read`} (`notify_broadcast` wajib disertai `notify`), akun resmi (wajib untuk `bot_post`), `allowed_cidrs`, `rate_limit_per_minute`, nonaktif/cabut, terakhir dipakai + IP |
+| `private.integration_keys` | Nama, prefix 8 karakter, hash SHA-256, `scopes` ⊂ {`notify`, `notify_broadcast`, `bot_post`, `health_read`, `research`, `market_data`} (`notify_broadcast` wajib disertai `notify`), akun resmi (wajib untuk `bot_post`), `allowed_cidrs`, `rate_limit_per_minute`, nonaktif/cabut, terakhir dipakai + IP |
 | `private.integration_receipts` | Id pesan per key untuk idempotensi (status `queued`, `no_recipient`, `accepted` + `broadcast_id`), dibersihkan setelah `integration.receipt_days` (7) |
 | `private.integration_posts` | Penanda postingan **bot** (key, id pesan, `community_post_id`, `post_id`); id unik selamanya |
 | `private.integration_daily` | Statistik harian per key (WIB), disimpan 400 hari |
@@ -100,4 +100,4 @@ docker run --rm -v "$PWD:/repo" -w /repo/services/integration golang:1.27.3-alpi
   sh -c 'apk add --no-cache gcc musl-dev >/dev/null && go vet ./... && CGO_ENABLED=1 go test -race ./...'
 ```
 
-Tes database: `supabase/tests/048_integration_test.sql` (81 assertion) dan `167_integration_health_read_test.sql` (kesehatan sistem).
+Tes database: `supabase/tests/048_integration_test.sql` (81 assertion), `167_integration_health_read_test.sql` (kesehatan sistem), dan `195_idea_evaluation_test.sql` (harga harian).

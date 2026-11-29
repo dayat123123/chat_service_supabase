@@ -15,6 +15,7 @@ const (
 	ScopeNotifyBroadcast = "notify_broadcast"
 	ScopeBotPost         = "bot_post"
 	ScopeHealthRead      = "health_read"
+	ScopeMarketData      = "market_data"
 
 	maxKeyLength = 200
 	maxEntries   = 10_000

@@ -341,6 +341,10 @@ Error memakai format yang sama dengan bagian 2 (`missing_key`, `invalid_key`, `s
 
 Untuk sistem yang memiliki data riset, saat ini file XBRL laporan keuangan dari IDX (backend OLT, pengambil data vendor, atau skrip di PC kantor). File `instance.zip` dikirim apa adanya, diurai di layanan terpisah (`research`), diringkas, lalu menjadi postingan resmi yang menunggu persetujuan staf dan tampil sebagai kartu riset di aplikasi. Butuh izin **Kirim riset** (`research`). **Panduan lengkap: [riset.md](riset.md).** Rute ini dilayani layanan `research`, bukan `integration`, supaya unggahan dan penguraian tidak memakai kapasitas notifikasi dan bot.
 
+## 4c. Harga harian saham: `POST /integration/v1/market/daily-prices`
+
+Untuk backend OLT: harga penutupan harian (OHLC) semua saham, dikirim setiap hari bursa setelah penutupan. Dipakai untuk menilai **Jejak ide** di aplikasi. Butuh izin **Kirim harga harian** (`market_data`), maks. 1.000 baris per request. **Panduan lengkap: [harga-pasar.md](harga-pasar.md).**
+
 ## 5. Mengelola API key (Super Admin)
 
 RPC untuk web CS (semua tercatat di Kepatuhan → Jejak Audit sebagai `integration.key_create`, `integration.key_update`, `integration.key_revoke`, tanpa isi key; pemberian/pencabutan `notify_broadcast` terlihat di perubahan `scopes`):

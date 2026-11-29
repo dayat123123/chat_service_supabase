@@ -78,6 +78,10 @@ func (p *PostgREST) BotPosts(ctx context.Context, keyID string, posts json.RawMe
 	return p.call(ctx, "integration_bot_post", map[string]any{"p_key_id": keyID, "p_posts": posts, "p_ip": nullable(ip)})
 }
 
+func (p *PostgREST) MarketPrices(ctx context.Context, keyID string, prices json.RawMessage, ip string) (json.RawMessage, error) {
+	return p.call(ctx, "integration_market_prices", map[string]any{"p_key_id": keyID, "p_prices": prices, "p_ip": nullable(ip)})
+}
+
 func (p *PostgREST) SystemHealth(ctx context.Context, keyID, ip string) (json.RawMessage, error) {
 	return p.call(ctx, "integration_system_health", map[string]any{"p_key_id": keyID, "p_ip": nullable(ip)})
 }
