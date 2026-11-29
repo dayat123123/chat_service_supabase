@@ -21,7 +21,8 @@ const (
 )
 
 type Row struct {
-	Code     string `json:"code"`
+	Code     string `json:"code,omitempty"`
+	Handle   string `json:"handle,omitempty"`
 	Views    int64  `json:"views,omitempty"`
 	Previews int64  `json:"previews,omitempty"`
 	Opens    int64  `json:"opens,omitempty"`
@@ -29,6 +30,13 @@ type Row struct {
 	IOS      int64  `json:"ios,omitempty"`
 	Windows  int64  `json:"windows,omitempty"`
 	Mac      int64  `json:"mac,omitempty"`
+}
+
+func (r Row) key() string {
+	if r.Handle != "" {
+		return "@" + r.Handle
+	}
+	return r.Code
 }
 
 func (r *Row) add(e Event, n int64) {
@@ -78,16 +86,25 @@ func New(limit int) *Tracker {
 }
 
 func (t *Tracker) Add(code string, e Event) {
+	t.add(Row{Code: code}, e)
+}
+
+func (t *Tracker) AddProfile(handle string, e Event) {
+	t.add(Row{Handle: handle}, e)
+}
+
+func (t *Tracker) add(id Row, e Event) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	row, ok := t.pending[code]
+	key := id.key()
+	row, ok := t.pending[key]
 	if !ok {
 		if len(t.pending) >= t.limit {
 			t.dropped.Add(1)
 			return
 		}
-		row = &Row{Code: code}
-		t.pending[code] = row
+		row = &id
+		t.pending[key] = row
 	}
 	row.add(e, 1)
 }
@@ -107,14 +124,15 @@ func (t *Tracker) restore(rows []Row) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, r := range rows {
-		row, ok := t.pending[r.Code]
+		key := r.key()
+		row, ok := t.pending[key]
 		if !ok {
 			if len(t.pending) >= t.limit {
 				t.dropped.Add(1)
 				continue
 			}
-			row = &Row{Code: r.Code}
-			t.pending[r.Code] = row
+			row = &Row{Code: r.Code, Handle: r.Handle}
+			t.pending[key] = row
 		}
 		row.merge(r)
 	}

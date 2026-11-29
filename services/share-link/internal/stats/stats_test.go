@@ -51,6 +51,26 @@ func TestFlushGroupsEventsPerCode(t *testing.T) {
 	}
 }
 
+func TestProfilesAreKeptApartFromPostCodes(t *testing.T) {
+	tr := New(10)
+	tr.Add("budi_trade", View)
+	tr.AddProfile("budi_trade", View)
+	tr.AddProfile("budi_trade", Windows)
+	s := &sink{err: errors.New("down")}
+	if err := tr.Flush(context.Background(), s); err == nil {
+		t.Fatal("expected an error")
+	}
+	s.err = nil
+	if err := tr.Flush(context.Background(), s); err != nil {
+		t.Fatal(err)
+	}
+	got := sorted(s.rows[0])
+	want := []Row{{Handle: "budi_trade", Views: 1, Windows: 1}, {Code: "budi_trade", Views: 1}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("rows = %+v, want %+v", got, want)
+	}
+}
+
 func TestFailedFlushKeepsCounts(t *testing.T) {
 	tr := New(10)
 	tr.Add("AAAAAAAAAA", View)

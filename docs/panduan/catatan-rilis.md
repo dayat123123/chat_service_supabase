@@ -4,6 +4,17 @@ Langkah tambahan yang dibutuhkan saat memperbarui server ke rilis tertentu, terb
 
 Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
+## 29 November 2026
+
+### Tautan berbagi profil (migrasi `0217`, `share-link` 0.1.7, Hub)
+
+- **Tautan profil** `https://<domain tautan>/u/<handle>` dengan desain yang sama dengan halaman post: foto, nama, label resmi/terverifikasi, bio, jumlah postingan, pengikut, dan mengikuti, bulan bergabung, tombol **Buka di aplikasi** (`<skema>://u/<handle>`), dan tautan unduh. Postingan profil tidak ditampilkan.
+- **Hanya profil yang boleh tampil.** Halaman profil terbuka untuk akun resmi dan profil yang pernah dibagikan dari aplikasi. Profil lain, terhapus, tamu, staf, atau yang di-ban menampilkan "Profil tidak tersedia".
+- **Statistik** di Komunitas → Analitik → Tautan berbagi kini menghitung tautan profil juga, ditambah tabel **Profil paling banyak dibuka**. Pengaturan → Tautan berbagi menampilkan jumlah profil yang pernah dibagikan dan contoh tautan profil.
+- **Routing:** Traefik dev dan prod kini meneruskan `/u/*` ke `share-link`, dan file `apple-app-site-association` memuat `/u/*`.
+- **Aplikasi:** tombol **Bagikan profil** dan pembukaan tautan `/u/<handle>` di aplikasi menyusul lewat pembaruan aplikasi OLT. Sampai saat itu halaman profil hanya terbuka untuk akun resmi.
+- **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`). Tidak ada pengaturan baru.
+
 ## 28 November 2026
 
 ### Hub lebih tertata, statistik tautan pindah ke Analitik, kutipan di halaman tautan (migrasi `0215`–`0216`, `share-link` 0.1.6, Hub)

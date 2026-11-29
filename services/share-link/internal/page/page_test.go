@@ -118,6 +118,23 @@ func TestNoScriptWithoutAppLink(t *testing.T) {
 	}
 }
 
+func TestCountUsesIndonesianGrouping(t *testing.T) {
+	for n, want := range map[int]string{0: "0", 7: "7", 999: "999", 1000: "1.000", 1234567: "1.234.567", -3: "0"} {
+		if got := Count(n); got != want {
+			t.Errorf("Count(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestMonthYearUsesWIB(t *testing.T) {
+	if got := MonthYear(time.Date(2026, 10, 31, 18, 0, 0, 0, time.UTC)); got != "Nov 2026" {
+		t.Fatalf("MonthYear = %q", got)
+	}
+	if MonthYear(time.Time{}) != "" {
+		t.Fatal("zero time must be empty")
+	}
+}
+
 func TestDateUsesWIB(t *testing.T) {
 	if got := Date(time.Date(2026, 12, 31, 17, 30, 0, 0, time.UTC)); got != "1 Jan 2027" {
 		t.Fatalf("Date = %q", got)

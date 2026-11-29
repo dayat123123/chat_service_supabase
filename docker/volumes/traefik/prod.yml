@@ -119,7 +119,7 @@ http:
     # The share-link service sets its own CSP and robots headers (security-headers-share has no CSP).
     share-link:
       entryPoints: [websecure]
-      rule: Host(`{{ env "SHARE_DOMAIN" | default (env "PROXY_DOMAIN") }}`) && (PathPrefix(`/p/`) || Path(`/.well-known/assetlinks.json`) || Path(`/.well-known/apple-app-site-association`))
+      rule: Host(`{{ env "SHARE_DOMAIN" | default (env "PROXY_DOMAIN") }}`) && (PathPrefix(`/p/`) || PathPrefix(`/u/`) || Path(`/.well-known/assetlinks.json`) || Path(`/.well-known/apple-app-site-association`))
       service: share-link
       middlewares: [rate-limit, body-api, hsts, security-headers-share]
       tls:

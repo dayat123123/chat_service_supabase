@@ -21,6 +21,7 @@ type fakeSource struct {
 	settings    store.Settings
 	settingsErr error
 	previews    map[string]store.Preview
+	profiles    map[string]store.ProfilePreview
 	previewErr  error
 	calls       map[string]int
 	imagePath   string
@@ -57,6 +58,17 @@ func (f *fakeSource) Preview(_ context.Context, code string) (store.Preview, err
 		return p, nil
 	}
 	return store.Preview{Status: "not_found"}, nil
+}
+
+func (f *fakeSource) ProfilePreview(_ context.Context, handle string) (store.ProfilePreview, error) {
+	f.hit("profile")
+	if f.previewErr != nil {
+		return store.ProfilePreview{}, f.previewErr
+	}
+	if p, ok := f.profiles[handle]; ok {
+		return p, nil
+	}
+	return store.ProfilePreview{Status: "not_found"}, nil
 }
 
 func (f *fakeSource) PostImage(_ context.Context, path string, _ int, _ int64) (store.Blob, error) {
@@ -317,7 +329,8 @@ func TestAssetLinksAndAppleAssociation(t *testing.T) {
 		t.Fatalf("aasa status = %d body = %s", rec.Code, rec.Body.String())
 	}
 	d := aasa.Applinks.Details[0]
-	if d.AppIDs[0] != "ABCDE12345.co.olt.app" || d.Paths[0] != "/p/*" || d.Components[0]["/"] != "/p/*" {
+	if d.AppIDs[0] != "ABCDE12345.co.olt.app" || d.Paths[0] != "/p/*" || d.Components[0]["/"] != "/p/*" ||
+		d.Paths[1] != "/u/*" || d.Components[1]["/"] != "/u/*" {
 		t.Fatalf("aasa = %+v", d)
 	}
 
@@ -355,7 +368,7 @@ func TestPreviewCacheStaysBounded(t *testing.T) {
 	for i := range 50 {
 		get(t, s, http.MethodGet, "/p/"+strings.Repeat(string(rune('A'+i%26)), 9)+string(rune('a'+i/26)))
 	}
-	if n := len(s.previews); n > 10 {
+	if n := s.previews.size(); n > 10 {
 		t.Fatalf("cache size = %d", n)
 	}
 }
