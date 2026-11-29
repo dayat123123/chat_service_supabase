@@ -26,7 +26,7 @@ import (
 
 const (
 	service     = "link-preview"
-	version     = "0.2.0"
+	version     = "0.2.1"
 	pingTimeout = 5 * time.Second
 )
 
@@ -51,8 +51,8 @@ func run(cfg config.Config, log *slog.Logger, startedAt time.Time) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	queue := store.NewPostgREST(cfg.PostgRESTURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout)
-	objects := storage.New(cfg.StorageURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout)
+	queue := store.NewPostgREST(cfg.PostgRESTURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout, cfg.Concurrency+2)
+	objects := storage.New(cfg.StorageURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout, cfg.Concurrency)
 	classifier := moderation.NewClient(cfg.ClassifierURL, cfg.ClassifierTimeout, cfg.Concurrency)
 	policy := moderation.NewPolicy(queue, log, cfg.ModerationRefresh, nil)
 	fetcher := safehttp.New(safehttp.Options{Policy: safehttp.DefaultPolicy(), Timeout: cfg.FetchTimeout, UserAgent: cfg.UserAgent})

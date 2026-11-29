@@ -57,7 +57,7 @@ func recordingServer(t *testing.T, status int, reply string, seen *captured) *ht
 }
 
 func newClient(url string) *Client {
-	c := New(url, []byte("secret"), "supabase", 5*time.Second)
+	c := New(url, []byte("secret"), "supabase", 5*time.Second, 4)
 	c.now = func() time.Time { return time.Unix(1_800_000_000, 0) }
 	return c
 }
@@ -178,5 +178,13 @@ func TestPingReportsStorageAvailability(t *testing.T) {
 	status = http.StatusServiceUnavailable
 	if err := client.Ping(context.Background()); err == nil {
 		t.Fatal("expected an error for 503")
+	}
+}
+
+func TestClientKeepsAnIdleConnectionPerWorker(t *testing.T) {
+	c := New("http://storage", []byte("secret"), "supabase", time.Second, 8)
+	transport, ok := c.http.Transport.(*http.Transport)
+	if !ok || transport.MaxIdleConnsPerHost != 8 {
+		t.Fatalf("transport = %#v", c.http.Transport)
 	}
 }

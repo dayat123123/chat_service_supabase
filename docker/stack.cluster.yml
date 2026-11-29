@@ -94,17 +94,17 @@ services:
       <<: *deploy
       replicas: 2
   auth-bridge:
-    image: ${REGISTRY:?REGISTRY is required}/olt-social/auth-bridge:0.7.0
+    image: ${REGISTRY:?REGISTRY is required}/olt-social/auth-bridge:0.7.1
     deploy:
       <<: *deploy
       replicas: 2
   notifier:
-    image: ${REGISTRY}/olt-social/notifier:0.2.0
+    image: ${REGISTRY}/olt-social/notifier:0.2.1
     deploy:
       <<: *deploy
       replicas: 2
   janitor:
-    image: ${REGISTRY}/olt-social/janitor:0.2.0
+    image: ${REGISTRY}/olt-social/janitor:0.2.1
     deploy:
       <<: *deploy
       replicas: 1
@@ -120,12 +120,12 @@ services:
         failure_action: rollback
         monitor: 30s
   media:
-    image: ${REGISTRY}/olt-social/media:0.3.0
+    image: ${REGISTRY}/olt-social/media:0.3.1
     deploy:
       <<: *deploy
       replicas: 2
   classifier:
-    image: ${REGISTRY}/olt-social/classifier:0.1.2
+    image: ${REGISTRY}/olt-social/classifier:0.1.3
     deploy:
       <<: *deploy
       replicas: 2
@@ -138,22 +138,22 @@ services:
         parallelism: 1
         order: stop-first
   integration:
-    image: ${REGISTRY}/olt-social/integration:0.4.0
+    image: ${REGISTRY}/olt-social/integration:0.4.1
     deploy:
       <<: *deploy
       replicas: 2
   research:
-    image: ${REGISTRY}/olt-social/research:0.3.1
+    image: ${REGISTRY}/olt-social/research:0.3.2
     deploy:
       <<: *deploy
       replicas: 1
   link-preview:
-    image: ${REGISTRY}/olt-social/link-preview:0.2.0
+    image: ${REGISTRY}/olt-social/link-preview:0.2.1
     deploy:
       <<: *deploy
       replicas: 1
   share-link:
-    image: ${REGISTRY}/olt-social/share-link:0.1.7
+    image: ${REGISTRY}/olt-social/share-link:0.1.8
     deploy:
       <<: *deploy
       replicas: 2
@@ -174,7 +174,7 @@ services:
   # Swarm already replaces unhealthy tasks; healer (auto-restart through the Docker socket) is for the
   # single/dev profiles only.
   healer:
-    image: ${REGISTRY}/olt-social/healer:0.2.0
+    image: ${REGISTRY}/olt-social/healer:0.2.1
     deploy:
       replicas: 0
   # Cluster file storage lives in SeaweedFS (S3), so restic here backs up the database only.

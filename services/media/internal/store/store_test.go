@@ -28,7 +28,7 @@ func TestHeartbeatCallsServiceHeartbeat(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer srv.Close()
-	p := NewPostgREST(srv.URL, []byte(strings.Repeat("s", 40)), "supabase")
+	p := NewPostgREST(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 4)
 	p.now = func() time.Time { return time.Unix(1_800_000_000, 0) }
 	started := time.Date(2026, 11, 3, 8, 0, 0, 0, time.FixedZone("WIB", 7*3600))
 
@@ -71,7 +71,7 @@ func TestHeartbeatSendsAnEmptyDetailObject(t *testing.T) {
 		_, _ = w.Write([]byte("null"))
 	}))
 	defer srv.Close()
-	if err := NewPostgREST(srv.URL, []byte("k"), "supabase").Heartbeat(context.Background(), heartbeat.Beat{Status: "ok"}); err != nil {
+	if err := NewPostgREST(srv.URL, []byte("k"), "supabase", 4).Heartbeat(context.Background(), heartbeat.Beat{Status: "ok"}); err != nil {
 		t.Fatal(err)
 	}
 	if detail, ok := args["p_detail"].(map[string]any); !ok || len(detail) != 0 {
@@ -85,7 +85,7 @@ func TestHeartbeatReportsPostgRESTErrors(t *testing.T) {
 		_, _ = w.Write([]byte(`{"code":"PGRST202","message":"Could not find the function public.service_heartbeat","details":null,"hint":null}`))
 	}))
 	defer srv.Close()
-	err := NewPostgREST(srv.URL, []byte("k"), "supabase").Heartbeat(context.Background(), heartbeat.Beat{})
+	err := NewPostgREST(srv.URL, []byte("k"), "supabase", 4).Heartbeat(context.Background(), heartbeat.Beat{})
 	if err == nil || !strings.Contains(err.Error(), "status 404: PGRST202 Could not find the function") {
 		t.Fatalf("err = %v", err)
 	}
@@ -108,19 +108,19 @@ func TestModerationConfig(t *testing.T) {
 	var args map[string]any
 	var path string
 	srv := rpcServer(t, 200, `{"revision":4,"thresholds":{"porn":{"hold":0.45,"block":0.9},"sexy":{"hold":0.75}}}`, &args, &path)
-	p := NewPostgREST(srv.URL, []byte(strings.Repeat("s", 40)), "supabase")
+	p := NewPostgREST(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 4)
 	cfg, err := p.ModerationConfig(context.Background(), moderation.UnknownRevision)
 	if err != nil || path != "/rpc/media_moderation_config" || args["p_revision"] != nil || cfg.Revision != 4 ||
 		*cfg.Limits["porn"].Hold != 0.45 || *cfg.Limits["porn"].Block != 0.9 || cfg.Limits["sexy"].Block != nil {
 		t.Fatalf("cfg = %+v err = %v args = %v", cfg, err, args)
 	}
 	srv2 := rpcServer(t, 200, `{"revision":4,"unchanged":true}`, &args, &path)
-	cfg, err = NewPostgREST(srv2.URL, []byte("k"), "supabase").ModerationConfig(context.Background(), 4)
+	cfg, err = NewPostgREST(srv2.URL, []byte("k"), "supabase", 4).ModerationConfig(context.Background(), 4)
 	if err != nil || !cfg.Unchanged || args["p_revision"] != float64(4) {
 		t.Fatalf("cfg = %+v err = %v args = %v", cfg, err, args)
 	}
 	srv3 := rpcServer(t, 200, `{"revision":5}`, &args, &path)
-	if _, err := NewPostgREST(srv3.URL, []byte("k"), "supabase").ModerationConfig(context.Background(), 4); err == nil {
+	if _, err := NewPostgREST(srv3.URL, []byte("k"), "supabase", 4).ModerationConfig(context.Background(), 4); err == nil {
 		t.Fatal("a reply without thresholds must fail")
 	}
 }
@@ -129,7 +129,7 @@ func TestRecordAndCancelHold(t *testing.T) {
 	var args map[string]any
 	var path string
 	srv := rpcServer(t, 200, `41`, &args, &path)
-	p := NewPostgREST(srv.URL, []byte("k"), "supabase")
+	p := NewPostgREST(srv.URL, []byte("k"), "supabase", 4)
 	id, err := p.RecordHold(context.Background(), moderation.HoldRequest{
 		Bucket: "attachments", Path: "posts/u/a.png", Uploader: "u", Model: "m@1",
 		Scores: map[string]float64{"porn": 0.5}, Category: "porn", Score: 0.5, Revision: 3,
@@ -142,12 +142,12 @@ func TestRecordAndCancelHold(t *testing.T) {
 		t.Fatalf("id = %d err = %v args = %v", id, err, args)
 	}
 	srv2 := rpcServer(t, 200, `true`, &args, &path)
-	if err := NewPostgREST(srv2.URL, []byte("k"), "supabase").CancelHold(context.Background(), 41); err != nil ||
+	if err := NewPostgREST(srv2.URL, []byte("k"), "supabase", 4).CancelHold(context.Background(), 41); err != nil ||
 		path != "/rpc/media_hold_cancel" || args["p_id"] != float64(41) {
 		t.Fatalf("err = %v path = %s args = %v", err, path, args)
 	}
 	srv3 := rpcServer(t, 409, `{"code":"PT409","message":"already_exists","details":"x"}`, &args, &path)
-	_, err = NewPostgREST(srv3.URL, []byte("k"), "supabase").RecordHold(context.Background(), moderation.HoldRequest{})
+	_, err = NewPostgREST(srv3.URL, []byte("k"), "supabase", 4).RecordHold(context.Background(), moderation.HoldRequest{})
 	var rpcErr *RPCError
 	if !errors.As(err, &rpcErr) || rpcErr.Status != 409 || rpcErr.Message != "already_exists" || rpcErr.Code != "PT409" {
 		t.Fatalf("err = %v", err)
@@ -160,7 +160,7 @@ func TestAttachmentPolicy(t *testing.T) {
 	srv := rpcServer(t, 200, `{"documents":{"enabled":true,"bucket":"cs-documents","max_bytes":10485760,"formats":[{"code":"pdf","mime":"application/pdf","ext":"pdf"},{"code":"csv","mime":"text/csv","ext":"csv"}]},`+
 		`"images":{"enabled":true,"bucket":"attachments","max_bytes":5242880,"formats":[{"code":"jpeg","mime":"image/jpeg","ext":"jpg"}]},`+
 		`"videos":{"enabled":false,"bucket":"cs-videos","max_bytes":26214400,"max_seconds":120,"formats":[]}}`, &args, &path)
-	policy, err := NewPostgREST(srv.URL, []byte("k"), "supabase").AttachmentPolicy(context.Background())
+	policy, err := NewPostgREST(srv.URL, []byte("k"), "supabase", 4).AttachmentPolicy(context.Background())
 	if err != nil || path != "/rpc/media_attachment_policy" || len(args) != 0 {
 		t.Fatalf("err = %v path = %s args = %v", err, path, args)
 	}
@@ -171,8 +171,16 @@ func TestAttachmentPolicy(t *testing.T) {
 	}
 	for _, reply := range []string{`{}`, `null`, `{"documents":{"enabled":true}}`} {
 		srv := rpcServer(t, 200, reply, &args, &path)
-		if _, err := NewPostgREST(srv.URL, []byte("k"), "supabase").AttachmentPolicy(context.Background()); err == nil {
+		if _, err := NewPostgREST(srv.URL, []byte("k"), "supabase", 4).AttachmentPolicy(context.Background()); err == nil {
 			t.Fatalf("reply %s must fail", reply)
 		}
+	}
+}
+
+func TestPostgRESTKeepsAnIdleConnectionPerSlot(t *testing.T) {
+	p := NewPostgREST("http://rest", []byte("k"), "supabase", 12)
+	transport, ok := p.http.Transport.(*http.Transport)
+	if !ok || transport.MaxIdleConnsPerHost != 12 {
+		t.Fatalf("transport = %#v", p.http.Transport)
 	}
 }

@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -139,5 +141,43 @@ func TestRedirectsAreNotFollowed(t *testing.T) {
 	_, err := New(srv.URL, srv.URL, secret, "supabase", time.Second).Avatar(context.Background(), "u/a.jpg", 1024)
 	if !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRejectedImagesKeepTheConnectionReusable(t *testing.T) {
+	var dials atomic.Int32
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/missing.png") {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(strings.Repeat("x", 3000)))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(strings.Repeat("y", 3000)))
+	}))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			dials.Add(1)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+	c := New(srv.URL, srv.URL, secret, "supabase", time.Second)
+	for _, path := range []string{"u/missing.png", "u/page.png", "u/missing.png"} {
+		if _, err := c.Avatar(context.Background(), path, 1<<20); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("%s err = %v", path, err)
+		}
+	}
+	if got := dials.Load(); got != 1 {
+		t.Fatalf("connections = %d, want 1", got)
+	}
+}
+
+func TestClientKeepsEnoughIdleConnectionsPerHost(t *testing.T) {
+	c := New("http://rest", "http://storage", secret, "supabase", time.Second)
+	transport, ok := c.http.Transport.(*http.Transport)
+	if !ok || transport.MaxIdleConnsPerHost < 16 {
+		t.Fatalf("transport = %#v", c.http.Transport)
 	}
 }

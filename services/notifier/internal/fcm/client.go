@@ -46,6 +46,7 @@ type Options struct {
 	TokenURL    string
 	ChannelID   string
 	SendTimeout time.Duration
+	Connections int
 }
 
 type Client struct {
@@ -62,12 +63,14 @@ type Client struct {
 }
 
 func New(opts Options) *Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConnsPerHost = max(opts.Connections, 2)
 	return &Client{
 		baseURL:     opts.BaseURL,
 		tokenURL:    opts.TokenURL,
 		channelID:   opts.ChannelID,
 		sendTimeout: opts.SendTimeout,
-		http:        &http.Client{},
+		http:        &http.Client{Transport: transport},
 		now:         time.Now,
 	}
 }

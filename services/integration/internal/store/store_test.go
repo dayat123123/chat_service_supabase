@@ -29,7 +29,7 @@ func fakeREST(t *testing.T, handler func(fn string, body map[string]any) (int, s
 		_, _ = w.Write([]byte(out))
 	}))
 	t.Cleanup(srv.Close)
-	return NewPostgREST(srv.URL, secret, "supabase", 5*time.Second)
+	return NewPostgREST(srv.URL, secret, "supabase", 5*time.Second, 4)
 }
 
 func TestAuthenticate(t *testing.T) {
@@ -85,7 +85,7 @@ func TestCallMapsErrors(t *testing.T) {
 }
 
 func TestCallReportsUnreachableAPI(t *testing.T) {
-	p := NewPostgREST("http://127.0.0.1:1", secret, "supabase", time.Second)
+	p := NewPostgREST("http://127.0.0.1:1", secret, "supabase", time.Second, 4)
 	if _, err := p.BotPosts(context.Background(), "k1", json.RawMessage(`[]`), ""); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v", err)
 	}
@@ -143,5 +143,13 @@ func TestSystemHealthAndNodesCallTheirRPCs(t *testing.T) {
 	}
 	if strings.Join(seen, ",") != "integration_system_health,integration_system_nodes" {
 		t.Fatalf("seen = %v", seen)
+	}
+}
+
+func TestPostgRESTKeepsIdleConnectionsForEverySlot(t *testing.T) {
+	p := NewPostgREST("http://127.0.0.1:1", secret, "supabase", time.Second, 24)
+	transport, ok := p.http.Transport.(*http.Transport)
+	if !ok || transport.MaxIdleConnsPerHost != 24 {
+		t.Fatalf("transport = %#v", p.http.Transport)
 	}
 }

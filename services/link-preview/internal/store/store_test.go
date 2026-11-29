@@ -33,7 +33,7 @@ func server(t *testing.T, reply func(path string) (int, string)) (*PostgREST, *[
 		_, _ = w.Write([]byte(text))
 	}))
 	t.Cleanup(srv.Close)
-	return NewPostgREST(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 5*time.Second), &calls
+	return NewPostgREST(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 5*time.Second, 4), &calls
 }
 
 func TestClaimSendsLeaseAndDecodesEntries(t *testing.T) {

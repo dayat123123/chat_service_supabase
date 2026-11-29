@@ -26,6 +26,7 @@ type fakeStore struct {
 	creds       push.Credentials
 	credsErr    error
 	asked       []int64
+	queued      func() int
 }
 
 func (s *fakeStore) Credentials(_ context.Context, known int64) (push.Credentials, error) {
@@ -87,6 +88,9 @@ func (s *fakeStore) Heartbeat(_ context.Context, beat push.Heartbeat) (int, erro
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.beats = append(s.beats, beat)
+	if s.queued != nil {
+		return s.queued(), nil
+	}
 	return 17, nil
 }
 
@@ -233,6 +237,7 @@ func newWorker(store Store, sender Sender, adjust func(*Options)) *Worker {
 	w.pauseMin, w.pauseMax = 500*time.Millisecond, 2*time.Second
 	w.backoffMin, w.backoffMax = 10*time.Millisecond, 40*time.Millisecond
 	w.reportDelays = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
+	w.idleMax = 40 * time.Millisecond
 	return w
 }
 

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -190,7 +191,7 @@ func (s *Server) run(w http.ResponseWriter, r *http.Request, began time.Time) (r
 	}
 	defer s.release()
 	_ = http.NewResponseController(w).SetReadDeadline(deadline)
-	body, err := io.ReadAll(io.LimitReader(r.Body, MaxBytes+1))
+	body, err := readBody(r, MaxBytes)
 	switch {
 	case err != nil && isTimeout(err):
 		return result{}, &failure{http.StatusRequestTimeout, codeRequestTimeout, err.Error()}
@@ -367,4 +368,13 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func readBody(r *http.Request, limit int64) ([]byte, error) {
+	var buf bytes.Buffer
+	if r.ContentLength > 0 {
+		buf.Grow(int(min(r.ContentLength, limit+1)) + bytes.MinRead)
+	}
+	_, err := buf.ReadFrom(io.LimitReader(r.Body, limit+1))
+	return buf.Bytes(), err
 }

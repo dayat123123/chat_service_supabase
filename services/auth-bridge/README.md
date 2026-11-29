@@ -236,6 +236,7 @@ Dependensi runtime: Go stdlib (termasuk verifikasi JWT: `crypto/ed25519`, `crypt
 
 | Versi | Perubahan |
 |---|---|
+| 0.7.1 | Penukaran token yang sama secara bersamaan saat cache kosong hanya diverifikasi dan di-upsert sekali (per hash token); permintaan lain memakai hasilnya dan tercatat `cached` |
 | 0.7.0 | Akun komunitas yang baru dihapus ditolak `403 account_rejoin_cooldown` dengan `retry_at` dan `Retry-After` selama jeda bergabung lagi (migrasi `0175`); rekening OLT tidak ditautkan selama jeda. Metrik `bridge_exchanges_total{result="rejoin_cooldown"}` |
 | 0.6.0 | Heartbeat ke `private.service_instances` lewat RPC `service_heartbeat`: mode OLT, `kid` + `alg` JWKS, issuer, audience, max TTL (tanpa isi kunci). Dibaca halaman Hub **Pengaturan → Integrasi aplikasi** (migrasi `0114`). Variabel `INSTANCE_ID` dan `HEARTBEAT_INTERVAL`, metrik `olt_auth_bridge_last_heartbeat_timestamp_seconds`. Image compose: `olt-social/auth-bridge:0.6.0` |
 | 0.5.0 | Klaim opsional `accounts` di token sosial disimpan ke `private.account_links` lewat RPC `set_olt_account_links` (migrasi `0068`). Metrik `olt_auth_bridge_account_links_total`. Versi ditulis di log start. Image compose: `olt-social/auth-bridge:0.5.0` |

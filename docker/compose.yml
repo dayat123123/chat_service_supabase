@@ -735,7 +735,7 @@ services:
     labels: ["olt.autoheal=true"]
     build:
       context: ../services/auth-bridge
-    image: olt-social/auth-bridge:0.7.0
+    image: olt-social/auth-bridge:0.7.1
     # No egress: OLT tokens are verified locally with the OLT public key (jwt mode),
     # so auth-bridge never calls OLT. data: Valkey.
     networks: [app, data]
@@ -796,7 +796,7 @@ services:
     labels: ["olt.autoheal=true"]
     build:
       context: ../services/notifier
-    image: olt-social/notifier:0.2.0
+    image: olt-social/notifier:0.2.1
     networks: [app, egress]
     depends_on:
       migrate:
@@ -832,7 +832,7 @@ services:
     labels: ["olt.autoheal=true"]
     build:
       context: ../services/janitor
-    image: olt-social/janitor:0.2.0
+    image: olt-social/janitor:0.2.1
     networks: [app]
     depends_on:
       migrate:
@@ -903,7 +903,7 @@ services:
     labels: ["olt.autoheal=true"]
     build:
       context: ../services/classifier
-    image: olt-social/classifier:0.1.2
+    image: olt-social/classifier:0.1.3
     networks: [app]
     depends_on:
       migrate:
@@ -977,7 +977,7 @@ services:
     labels: ["olt.autoheal=true"]
     build:
       context: ../services/media
-    image: olt-social/media:0.3.0
+    image: olt-social/media:0.3.1
     networks: [app]
     depends_on:
       migrate:
@@ -1081,7 +1081,7 @@ services:
     labels: ["olt.autoheal=true"]
     build:
       context: ../services/integration
-    image: olt-social/integration:0.4.0
+    image: olt-social/integration:0.4.1
     networks: [app]
     depends_on:
       migrate:
@@ -1121,7 +1121,7 @@ services:
     labels: ["olt.autoheal=true"]
     build:
       context: ../services/research
-    image: olt-social/research:0.3.1
+    image: olt-social/research:0.3.2
     networks: [app]
     depends_on:
       migrate:
@@ -1166,7 +1166,7 @@ services:
     labels: ["olt.autoheal=true"]
     build:
       context: ../services/link-preview
-    image: olt-social/link-preview:0.2.0
+    image: olt-social/link-preview:0.2.1
     networks: [app, egress]
     depends_on:
       migrate:
@@ -1209,7 +1209,7 @@ services:
     labels: ["olt.autoheal=true"]
     build:
       context: ../services/share-link
-    image: olt-social/share-link:0.1.7
+    image: olt-social/share-link:0.1.8
     networks: [edge, app]
     depends_on:
       migrate:
@@ -1295,7 +1295,7 @@ services:
     <<: *base
     build:
       context: ../services/healer
-    image: olt-social/healer:0.2.0
+    image: olt-social/healer:0.2.1
     network_mode: none
     user: "65532:65532"
     # Group owning /var/run/docker.sock: 0 on Docker Desktop, the `docker` group on Linux
@@ -1377,7 +1377,7 @@ services:
     profiles: [cs]
     build:
       context: ../services/nasabah-gateway
-    image: olt-social/nasabah-gateway:0.1.2
+    image: olt-social/nasabah-gateway:0.1.3
     # edge: from Traefik; app: PostgREST; egress: the csAdmin server on the local network.
     networks: [edge, app, egress]
     depends_on:

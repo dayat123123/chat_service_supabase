@@ -25,6 +25,8 @@ const (
 )
 
 var (
+	errReloadAborted = errors.New("customer admin settings reload aborted")
+
 	ClientIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,50}$`)
 	AudiencePattern = ClientIDPattern
 	hostPattern     = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$`)
@@ -83,6 +85,7 @@ type Provider struct {
 	session *Session
 	current Settings
 	checked time.Time
+	loading chan struct{}
 }
 
 func NewProvider(opts ProviderOptions) *Provider {
@@ -115,17 +118,43 @@ func Usable(s Settings) bool {
 
 func (p *Provider) Session(ctx context.Context) *Session {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.session == nil || !p.now().Before(p.checked.Add(p.opts.TTL)) {
-		p.reload(ctx)
+	if p.session != nil && p.now().Before(p.checked.Add(p.opts.TTL)) {
+		session := p.session
+		p.mu.Unlock()
+		return session
 	}
-	return p.session
+	if wait := p.loading; wait != nil {
+		if session := p.session; session != nil {
+			p.mu.Unlock()
+			return session
+		}
+		p.mu.Unlock()
+		<-wait
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		return p.session
+	}
+	p.begin()
+	p.mu.Unlock()
+	return p.reload(ctx)
 }
 
 func (p *Provider) Refresh(ctx context.Context) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
+	for p.loading != nil {
+		wait := p.loading
+		p.mu.Unlock()
+		<-wait
+		p.mu.Lock()
+	}
+	p.begin()
+	p.mu.Unlock()
 	p.reload(ctx)
+}
+
+func (p *Provider) begin() {
+	p.loading = make(chan struct{})
+	p.checked = p.now()
 }
 
 func (p *Provider) PublicKey() string {
@@ -169,22 +198,40 @@ func (p *Provider) Check(ctx context.Context, s Settings) CheckResult {
 	return result
 }
 
-func (p *Provider) reload(ctx context.Context) {
-	p.checked = p.now()
+func (p *Provider) reload(ctx context.Context) (session *Session) {
+	next, err := Settings{}, errReloadAborted
+	defer func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.apply(next, err)
+		close(p.loading)
+		p.loading = nil
+		session = p.session
+	}()
+	next, err = p.fetch(ctx)
+	return nil
+}
+
+func (p *Provider) fetch(ctx context.Context) (Settings, error) {
 	var next Settings
-	if p.opts.Source != nil {
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		record, err := p.opts.Source.Integration(ctx)
-		if err != nil {
-			p.opts.Log.Warn("Customer admin settings could not be read", "error", err)
-			if p.session != nil {
-				return
-			}
-		}
-		if record.Configured && Usable(record.Settings()) {
-			next = record.Settings()
-		}
+	if p.opts.Source == nil {
+		return next, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	record, err := p.opts.Source.Integration(ctx)
+	if err != nil {
+		p.opts.Log.Warn("Customer admin settings could not be read", "error", err)
+	}
+	if record.Configured && Usable(record.Settings()) {
+		next = record.Settings()
+	}
+	return next, err
+}
+
+func (p *Provider) apply(next Settings, err error) {
+	if err != nil && p.session != nil {
+		return
 	}
 	next.URL = strings.TrimSuffix(next.URL, "/")
 	if p.session != nil && next == p.current {

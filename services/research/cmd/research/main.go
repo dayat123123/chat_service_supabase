@@ -29,7 +29,7 @@ import (
 
 const (
 	service = "research"
-	version = "0.3.1"
+	version = "0.3.2"
 )
 
 func main() {
@@ -54,7 +54,7 @@ func run(cfg config.Config, log *slog.Logger, startedAt time.Time) error {
 	defer stop()
 
 	rest := store.NewPostgREST(cfg.PostgRESTURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout)
-	objects := storage.New(cfg.StorageURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout)
+	objects := storage.New(cfg.StorageURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout, cfg.MaxUploads+1)
 	limits := xbrl.DefaultLimits()
 	jobs := worker.New(worker.Options{
 		Store:            rest,
