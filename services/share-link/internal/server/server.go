@@ -40,6 +40,7 @@ const (
 
 var (
 	codePattern   = regexp.MustCompile(`^[A-Za-z0-9]{10}$`)
+	handlePattern = regexp.MustCompile(`^[a-z0-9_]{3,30}$`)
 	schemePattern = regexp.MustCompile(`^[a-z][a-z0-9+.-]{1,30}$`)
 	stockPattern  = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,11}$`)
 	botPattern    = regexp.MustCompile(`(?i)bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|slack|skype|line/|embedly|pinterest|vkshare|curl|wget|python|go-http-client|okhttp|headless|lighthouse`)
@@ -55,6 +56,7 @@ var downloadEvents = map[string]stats.Event{
 type Source interface {
 	Settings(ctx context.Context) (store.Settings, error)
 	Preview(ctx context.Context, code string) (store.Preview, error)
+	ProfilePreview(ctx context.Context, handle string) (store.ProfilePreview, error)
 	PostImage(ctx context.Context, path string, width int, limit int64) (store.Blob, error)
 	Avatar(ctx context.Context, path string, limit int64) (store.Blob, error)
 }
@@ -72,9 +74,59 @@ type Options struct {
 	Now              func() time.Time
 }
 
-type previewEntry struct {
-	preview store.Preview
-	at      time.Time
+type cached[T any] struct {
+	value T
+	at    time.Time
+}
+
+type cache[T any] struct {
+	mu      sync.Mutex
+	entries map[string]cached[T]
+}
+
+func (c *cache[T]) get(key string, now time.Time, ttl time.Duration) (T, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry, ok := c.entries[key]
+	if !ok || now.Sub(entry.at) >= ttl {
+		var zero T
+		return zero, false
+	}
+	return entry.value, true
+}
+
+func (c *cache[T]) put(key string, value T, now time.Time, ttl time.Duration, size int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.entries == nil {
+		c.entries = map[string]cached[T]{}
+	}
+	if len(c.entries) >= size {
+		for k, entry := range c.entries {
+			if now.Sub(entry.at) >= ttl {
+				delete(c.entries, k)
+			}
+		}
+		for k := range c.entries {
+			if len(c.entries) < size/2+1 {
+				break
+			}
+			delete(c.entries, k)
+		}
+	}
+	c.entries[key] = cached[T]{value: value, at: now}
+}
+
+func (c *cache[T]) size() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.entries)
+}
+
+type target struct {
+	profile bool
+	id      string
+	path    string
 }
 
 type Server struct {
@@ -85,8 +137,8 @@ type Server struct {
 	settings   store.Settings
 	settingsAt time.Time
 
-	previewMu sync.Mutex
-	previews  map[string]previewEntry
+	previews cache[store.Preview]
+	profiles cache[store.ProfilePreview]
 
 	images chan struct{}
 
@@ -102,7 +154,6 @@ func New(opts Options) *Server {
 	return &Server{
 		opts:     opts,
 		csp:      page.ContentSecurityPolicy(),
-		previews: map[string]previewEntry{},
 		images:   make(chan struct{}, imageSlots),
 		requests: map[[2]string]uint64{},
 	}
@@ -129,13 +180,14 @@ func (s *Server) route(w *recorder, r *http.Request) string {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	ctx, cancel := context.WithTimeout(r.Context(), s.opts.RequestTimeout)
 	defer cancel()
-	if code, ok := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/p/"), "/open"); ok && strings.HasPrefix(r.URL.Path, "/p/") {
+	t, sub, linked := parseTarget(r.URL.Path)
+	if linked && sub == "open" {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return routeOther
 		}
-		s.open(ctx, w, code)
+		s.open(ctx, w, t)
 		return routeOpen
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -150,26 +202,51 @@ func (s *Server) route(w *recorder, r *http.Request) string {
 	case path == "/.well-known/apple-app-site-association":
 		s.appleAssociation(ctx, w)
 		return routeAASA
-	case strings.HasPrefix(path, "/p/"):
-		code, sub, _ := strings.Cut(strings.TrimPrefix(path, "/p/"), "/")
+	case linked && t.profile:
 		switch sub {
 		case "":
-			s.page(ctx, w, r, code)
+			s.profilePage(ctx, w, r, t.id)
 			return routePage
-		case "image", "quote-image":
-			s.image(ctx, w, code, sub)
-			return routeImage
-		case "avatar", "quote-avatar":
-			s.image(ctx, w, code, sub)
+		case "avatar":
+			s.profileAvatar(ctx, w, t.id)
 			return routeAvatar
 		}
 		if kind, ok := strings.CutPrefix(sub, "get/"); ok {
-			s.download(ctx, w, r, code, kind)
+			s.download(ctx, w, r, t, kind)
+			return routeDownload
+		}
+	case linked:
+		switch sub {
+		case "":
+			s.page(ctx, w, r, t.id)
+			return routePage
+		case "image", "quote-image":
+			s.image(ctx, w, t.id, sub)
+			return routeImage
+		case "avatar", "quote-avatar":
+			s.image(ctx, w, t.id, sub)
+			return routeAvatar
+		}
+		if kind, ok := strings.CutPrefix(sub, "get/"); ok {
+			s.download(ctx, w, r, t, kind)
 			return routeDownload
 		}
 	}
 	http.NotFound(w, r)
 	return routeOther
+}
+
+func parseTarget(path string) (target, string, bool) {
+	switch {
+	case strings.HasPrefix(path, "/p/"):
+		id, sub, _ := strings.Cut(strings.TrimPrefix(path, "/p/"), "/")
+		return target{id: id, path: "/p/" + id}, sub, true
+	case strings.HasPrefix(path, "/u/"):
+		id, sub, _ := strings.Cut(strings.TrimPrefix(path, "/u/"), "/")
+		id = strings.ToLower(id)
+		return target{profile: true, id: id, path: "/u/" + id}, sub, true
+	}
+	return target{}, "", false
 }
 
 func (s *Server) loadSettings(ctx context.Context) (store.Settings, error) {
@@ -193,44 +270,30 @@ func (s *Server) loadSettings(ctx context.Context) (store.Settings, error) {
 }
 
 func (s *Server) loadPreview(ctx context.Context, code string) (store.Preview, error) {
+	return load(ctx, s, &s.previews, code, s.opts.Source.Preview)
+}
+
+func (s *Server) loadProfile(ctx context.Context, handle string) (store.ProfilePreview, error) {
+	return load(ctx, s, &s.profiles, handle, s.opts.Source.ProfilePreview)
+}
+
+func load[T any](ctx context.Context, s *Server, c *cache[T], key string, fetch func(context.Context, string) (T, error)) (T, error) {
 	now := s.opts.Now()
 	if s.opts.PreviewTTL > 0 {
-		s.previewMu.Lock()
-		entry, ok := s.previews[code]
-		s.previewMu.Unlock()
-		if ok && now.Sub(entry.at) < s.opts.PreviewTTL {
-			return entry.preview, nil
+		if value, ok := c.get(key, now, s.opts.PreviewTTL); ok {
+			return value, nil
 		}
 	}
-	preview, err := s.opts.Source.Preview(ctx, code)
+	value, err := fetch(ctx, key)
 	if err != nil {
 		s.failed(err)
-		return preview, err
+		return value, err
 	}
 	s.failures.Store(0)
 	if s.opts.PreviewTTL > 0 && s.opts.PreviewCacheSize > 0 {
-		s.previewMu.Lock()
-		if len(s.previews) >= s.opts.PreviewCacheSize {
-			s.prune(now)
-		}
-		s.previews[code] = previewEntry{preview: preview, at: now}
-		s.previewMu.Unlock()
+		c.put(key, value, now, s.opts.PreviewTTL, s.opts.PreviewCacheSize)
 	}
-	return preview, nil
-}
-
-func (s *Server) prune(now time.Time) {
-	for code, entry := range s.previews {
-		if now.Sub(entry.at) >= s.opts.PreviewTTL {
-			delete(s.previews, code)
-		}
-	}
-	for code := range s.previews {
-		if len(s.previews) < s.opts.PreviewCacheSize/2+1 {
-			break
-		}
-		delete(s.previews, code)
-	}
+	return value, nil
 }
 
 func (s *Server) failed(err error) {
@@ -291,8 +354,8 @@ func (s *Server) appleAssociation(ctx context.Context, w http.ResponseWriter) {
 		details = append(details, detail{
 			AppID:      id,
 			AppIDs:     []string{id},
-			Paths:      []string{"/p/*"},
-			Components: []map[string]string{{"/": "/p/*"}},
+			Paths:      []string{"/p/*", "/u/*"},
+			Components: []map[string]string{{"/": "/p/*"}, {"/": "/u/*"}},
 		})
 	}
 	writeJSON(w, map[string]any{"applinks": map[string]any{"apps": []string{}, "details": details}})
@@ -355,7 +418,7 @@ func (s *Server) page(ctx context.Context, w http.ResponseWriter, r *http.Reques
 			s.track(code, stats.View)
 		}
 	}
-	base.Downloads = tracked(base.Downloads, code)
+	base.Downloads = tracked(base.Downloads, "/p/"+code)
 	link := settings.BaseURL + "/p/" + code
 	base.CanonicalURL = link
 	if schemePattern.MatchString(settings.AppScheme) {
@@ -412,30 +475,164 @@ func (s *Server) page(ctx context.Context, w http.ResponseWriter, r *http.Reques
 	s.render(w, http.StatusOK, base)
 }
 
+func profileMissing(base page.Data) page.Data {
+	base.Title = "Profil tidak tersedia"
+	base.Description = base.Title
+	base.Heading = base.Title
+	base.Message = "Profil ini tidak ditemukan, sudah tidak aktif, atau belum pernah dibagikan dari aplikasi."
+	return base
+}
+
+func (s *Server) profilePage(ctx context.Context, w http.ResponseWriter, r *http.Request, handle string) {
+	settings, err := s.loadSettings(ctx)
+	if err != nil {
+		s.renderUnavailable(w)
+		return
+	}
+	appName := settings.AppName
+	if appName == "" {
+		appName = "OLT"
+	}
+	base := page.Data{SiteName: appName, Downloads: downloads(settings)}
+	if !settings.Ready || !handlePattern.MatchString(handle) {
+		s.render(w, http.StatusNotFound, profileMissing(base))
+		return
+	}
+	preview, err := s.loadProfile(ctx, handle)
+	if err != nil {
+		s.renderUnavailable(w)
+		return
+	}
+	if preview.Status != "ok" {
+		s.render(w, http.StatusNotFound, profileMissing(base))
+		return
+	}
+	t := target{profile: true, id: handle, path: "/u/" + handle}
+	if r.Method == http.MethodGet {
+		if botPattern.MatchString(r.UserAgent()) {
+			s.trackTarget(t, stats.Preview)
+		} else {
+			s.trackTarget(t, stats.View)
+		}
+	}
+	base.Downloads = tracked(base.Downloads, t.path)
+	link := settings.BaseURL + t.path
+	base.CanonicalURL = link
+	if schemePattern.MatchString(settings.AppScheme) {
+		base.AppURL = template.URL(settings.AppScheme + "://u/" + handle)
+	}
+	if !preview.Preview {
+		base.Title = "Profil di " + appName
+		base.Description = "Buka profil ini di aplikasi " + appName + "."
+		base.Heading = base.Title
+		base.Message = "Buka di aplikasi untuk melihat profil ini."
+		s.render(w, http.StatusOK, base)
+		return
+	}
+	author := preview.Author
+	name := author.DisplayName
+	if name == "" {
+		name = handle
+	}
+	profile := &page.Profile{
+		DisplayName: name,
+		Username:    handle,
+		Badge:       badge(author),
+		Official:    author.Official,
+		Initials:    page.Initials(name),
+		Bio:         page.Segments(preview.Bio),
+		Posts:       page.Count(preview.PostCount),
+		Followers:   page.Count(preview.FollowerCount),
+		Following:   page.Count(preview.FollowingCount),
+		Joined:      page.MonthYear(preview.CreatedAt),
+	}
+	if author.AvatarPath != "" {
+		profile.AvatarURL = t.path + "/avatar"
+		base.OGImageURL = link + "/avatar"
+	}
+	base.Profile = profile
+	base.Title = name + " (@" + handle + ") di " + appName
+	base.Description = profileDescription(preview.Bio, handle, appName)
+	s.render(w, http.StatusOK, base)
+}
+
+func profileDescription(bio, handle, appName string) string {
+	bio = strings.TrimSpace(bio)
+	if bio == "" {
+		return "Profil @" + handle + " di " + appName
+	}
+	if utf8.RuneCountInString(bio) <= descriptionMax {
+		return bio
+	}
+	return strings.TrimSpace(string([]rune(bio)[:descriptionMax-1])) + "…"
+}
+
+func (s *Server) profileAvatar(ctx context.Context, w http.ResponseWriter, handle string) {
+	settings, err := s.loadSettings(ctx)
+	if err != nil {
+		unavailable(w)
+		return
+	}
+	if !settings.Ready || !handlePattern.MatchString(handle) {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	preview, err := s.loadProfile(ctx, handle)
+	if err != nil {
+		unavailable(w)
+		return
+	}
+	if preview.Status != "ok" || !preview.Preview || preview.Author.AvatarPath == "" {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	s.serveImage(ctx, w, preview.Author.AvatarPath, true)
+}
+
 func (s *Server) track(code string, e stats.Event) {
 	if s.opts.Stats != nil {
 		s.opts.Stats.Add(code, e)
 	}
 }
 
-func (s *Server) known(ctx context.Context, code string) bool {
+func (s *Server) trackTarget(t target, e stats.Event) {
+	switch {
+	case s.opts.Stats == nil:
+	case t.profile:
+		s.opts.Stats.AddProfile(t.id, e)
+	default:
+		s.opts.Stats.Add(t.id, e)
+	}
+}
+
+func (s *Server) known(ctx context.Context, t target) bool {
 	settings, err := s.loadSettings(ctx)
-	if err != nil || !settings.Ready || !codePattern.MatchString(code) {
+	if err != nil || !settings.Ready {
 		return false
 	}
-	preview, err := s.loadPreview(ctx, code)
+	if t.profile {
+		if !handlePattern.MatchString(t.id) {
+			return false
+		}
+		preview, err := s.loadProfile(ctx, t.id)
+		return err == nil && preview.Status == "ok"
+	}
+	if !codePattern.MatchString(t.id) {
+		return false
+	}
+	preview, err := s.loadPreview(ctx, t.id)
 	return err == nil && preview.Status == "ok"
 }
 
-func (s *Server) open(ctx context.Context, w http.ResponseWriter, code string) {
+func (s *Server) open(ctx context.Context, w http.ResponseWriter, t target) {
 	w.Header().Set("Cache-Control", "no-store")
-	if s.known(ctx, code) {
-		s.track(code, stats.Open)
+	if s.known(ctx, t) {
+		s.trackTarget(t, stats.Open)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) download(ctx context.Context, w http.ResponseWriter, r *http.Request, code, kind string) {
+func (s *Server) download(ctx context.Context, w http.ResponseWriter, r *http.Request, t target, kind string) {
 	event, ok := downloadEvents[kind]
 	if !ok {
 		http.NotFound(w, r)
@@ -456,18 +653,18 @@ func (s *Server) download(ctx context.Context, w http.ResponseWriter, r *http.Re
 		http.NotFound(w, r)
 		return
 	}
-	if r.Method == http.MethodGet && !botPattern.MatchString(r.UserAgent()) && s.known(ctx, code) {
-		s.track(code, event)
+	if r.Method == http.MethodGet && !botPattern.MatchString(r.UserAgent()) && s.known(ctx, t) {
+		s.trackTarget(t, event)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Location", target)
 	w.WriteHeader(http.StatusFound)
 }
 
-func tracked(links []page.Link, code string) []page.Link {
+func tracked(links []page.Link, prefix string) []page.Link {
 	out := make([]page.Link, len(links))
 	for i, link := range links {
-		link.URL = "/p/" + code + "/get/" + link.Kind
+		link.URL = prefix + "/get/" + link.Kind
 		out[i] = link
 	}
 	return out
@@ -597,6 +794,10 @@ func (s *Server) image(ctx context.Context, w http.ResponseWriter, code, kind st
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
+	s.serveImage(ctx, w, path, avatar)
+}
+
+func (s *Server) serveImage(ctx context.Context, w http.ResponseWriter, path string, avatar bool) {
 	select {
 	case s.images <- struct{}{}:
 		defer func() { <-s.images }()
@@ -604,7 +805,10 @@ func (s *Server) image(ctx context.Context, w http.ResponseWriter, code, kind st
 		unavailable(w)
 		return
 	}
-	var blob store.Blob
+	var (
+		blob store.Blob
+		err  error
+	)
 	if avatar {
 		blob, err = s.opts.Source.Avatar(ctx, path, s.opts.MaxImageBytes)
 	} else {
@@ -723,10 +927,8 @@ func (s *Server) WriteMetrics(w http.ResponseWriter, lastHeartbeat time.Time) {
 		fmt.Fprintf(&b, "share_link_requests_total{route=%q,status=%q} %d\n", k[0], k[1], s.requests[k])
 	}
 	s.statsMu.Unlock()
-	s.previewMu.Lock()
-	cached := len(s.previews)
-	s.previewMu.Unlock()
-	fmt.Fprintf(&b, "# HELP share_link_preview_cache_entries Cached post previews.\n# TYPE share_link_preview_cache_entries gauge\nshare_link_preview_cache_entries %d\n", cached)
+	fmt.Fprintf(&b, "# HELP share_link_preview_cache_entries Cached post previews.\n# TYPE share_link_preview_cache_entries gauge\nshare_link_preview_cache_entries %d\n", s.previews.size())
+	fmt.Fprintf(&b, "# HELP share_link_profile_cache_entries Cached profile previews.\n# TYPE share_link_profile_cache_entries gauge\nshare_link_profile_cache_entries %d\n", s.profiles.size())
 	fmt.Fprintf(&b, "# HELP share_link_store_consecutive_failures Consecutive failed database API calls (3 or more = degraded).\n# TYPE share_link_store_consecutive_failures gauge\nshare_link_store_consecutive_failures %d\n", s.failures.Load())
 	if t := s.opts.Stats; t != nil {
 		fmt.Fprintf(&b, "# HELP share_link_stats_pending_codes Share codes with counts not yet sent to the database.\n# TYPE share_link_stats_pending_codes gauge\nshare_link_stats_pending_codes %d\n", t.Pending())

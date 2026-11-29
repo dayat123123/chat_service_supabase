@@ -32,12 +32,24 @@ func TestRPCsSendAServiceRoleTokenAndDecode(t *testing.T) {
 				t.Errorf("args = %s", body)
 			}
 			_, _ = w.Write([]byte(`{"status":"ok","preview":true,"author":{"username":"ani"},"created_at":"2026-11-27T20:00:00Z","image":{"path":"posts/a/b.png","width":10,"height":5}}`))
+		case "/rpc/share_profile_preview":
+			var args map[string]string
+			_ = json.Unmarshal(body, &args)
+			if args["p_handle"] != "budi_t" {
+				t.Errorf("args = %s", body)
+			}
+			_, _ = w.Write([]byte(`{"status":"ok","handle":"budi_t","preview":true,"author":{"username":"Budi_T","official":true},"bio":"Swing","follower_count":12,"following_count":3,"post_count":7,"created_at":"2026-10-31T20:00:00Z"}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	defer srv.Close()
 	c := New(srv.URL, srv.URL, secret, "supabase", time.Second)
+	profile, err := c.ProfilePreview(context.Background(), "budi_t")
+	if err != nil || profile.Handle != "budi_t" || !profile.Author.Official || profile.FollowerCount != 12 || profile.PostCount != 7 || profile.CreatedAt.IsZero() {
+		t.Fatalf("profile = %+v err = %v", profile, err)
+	}
+	calls = nil
 	settings, err := c.Settings(context.Background())
 	if err != nil || !settings.Ready || settings.Android[0].Package != "co.olt" {
 		t.Fatalf("settings = %+v err = %v", settings, err)

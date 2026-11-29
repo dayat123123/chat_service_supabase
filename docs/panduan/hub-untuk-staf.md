@@ -368,7 +368,7 @@ Menu **Pengaturan** hanya untuk Super Admin. Setiap perubahan tercatat di Jejak 
 | **Persetujuan** | **Aturan empat mata** | Empat mata Komunitas, kebijakan konten, dan notifikasi info Banner & Popup | Jarang; atas permintaan Kepatuhan |
 | **Integrasi** | **Integrasi API Nasabah** | Sambungan menu Akun Nasabah | Pemasangan awal bersama IT |
 | | **Integrasi aplikasi** | Data untuk tim aplikasi OLT, skema aplikasi, identitas aplikasi (Android/iOS/Mac, tautan unduh), dan status login OLT | Diminta tim aplikasi, rilis aplikasi baru, cek login |
-| | **Tautan berbagi** | Tautan publik post untuk dibagikan ke luar aplikasi: aktif, domain, dan pratinjau isi | Pemasangan awal |
+| | **Tautan berbagi** | Tautan publik post dan profil untuk dibagikan ke luar aplikasi: aktif, domain, dan pratinjau isi | Pemasangan awal |
 | | **API Integrasi** | API key untuk sistem lain yang mengirim notifikasi, memposting sebagai bot, atau membaca kesehatan sistem | Sistem baru, rotasi key |
 | | **Push notification** | Kunci Firebase dan push uji | Pemasangan awal, ganti kunci |
 | **Sistem** | **Keamanan login** | Peran yang wajib 2FA, batas password salah, dan lama kunci akun | Pemasangan awal, atas permintaan IT atau Kepatuhan |
@@ -472,13 +472,14 @@ Data koneksi untuk tim aplikasi OLT (URL API, anon key, versi library) dan **Sta
 
 #### Tautan berbagi
 
-Bila aktif, nasabah bisa menyalin atau membagikan tautan post (`https://<domain>/p/<kode>`) ke WhatsApp, Telegram, dan lainnya. Di HP yang sudah memasang aplikasi, tautan langsung membuka aplikasi. Selain itu tampil halaman pratinjau dengan tombol **Buka di aplikasi** dan tombol unduh. Formnya terkunci (**Ubah** → **Simpan** → konfirmasi). Hanya Super Admin yang bisa mengubahnya, dan setiap perubahan tercatat di Jejak Audit.
+Bila aktif, nasabah bisa menyalin atau membagikan tautan post (`https://<domain>/p/<kode>`) dan tautan profil (`https://<domain>/u/<handle>`) ke WhatsApp, Telegram, dan lainnya. Di HP yang sudah memasang aplikasi, tautan langsung membuka aplikasi. Selain itu tampil halaman pratinjau dengan tombol **Buka di aplikasi** dan tombol unduh. Formnya terkunci (**Ubah** → **Simpan** → konfirmasi). Hanya Super Admin yang bisa mengubahnya, dan setiap perubahan tercatat di Jejak Audit.
 
 - **Aktifkan tautan berbagi**: menu **Salin tautan** di aplikasi hanya muncul bila ini aktif dan domain diisi. Bila dimatikan, tautan yang sudah beredar menampilkan "Tautan tidak tersedia".
 - **Domain tautan**: alamat publik dari IT, mis. `https://share.perusahaan.co.id`, tanpa path.
 - **Tampilkan isi postingan di pratinjau**: nama penulis, cuplikan teks, dan gambar pertama tampil di halaman dan kartu WhatsApp. Post yang dihapus atau disembunyikan tidak pernah ditampilkan. Matikan bila isi post tidak boleh terlihat tanpa login.
 - **Aplikasi**: ringkasan nama, skema utama, aplikasi Android/iOS/Mac, dan tautan unduh. Semuanya diatur di **Integrasi aplikasi** (tombol **Atur di Integrasi aplikasi**).
-- **Status**: jumlah post yang sudah punya tautan, contoh tautan, dan alamat file verifikasi untuk dicek tim aplikasi.
+- **Status**: jumlah post yang sudah punya tautan, jumlah profil yang pernah dibagikan, contoh tautan post dan profil, dan alamat file verifikasi untuk dicek tim aplikasi.
+- **Tautan profil**: halaman `/u/<handle>` memakai desain yang sama dengan halaman post: foto, nama, label resmi/terverifikasi, bio, jumlah postingan, pengikut, dan mengikuti, serta bulan bergabung. Postingan profil tidak ditampilkan. Halaman ini hanya terbuka untuk **akun resmi** dan profil yang **pernah dibagikan dari aplikasi**, jadi profil orang lain tidak bisa dibuka di internet hanya dengan menebak handle. Profil terhapus, tamu, staf, atau yang sedang di-ban menampilkan "Profil tidak tersedia". Bila handle akun resmi diganti di Komunitas → Akun resmi, tautan profil lama ikut tidak berlaku.
 - **Statistik**: ada di **Komunitas → Analitik → Tautan berbagi** (lihat 3.6). Kartu di sini hanya berisi tombol **Buka Analitik**.
 
 #### API Integrasi
@@ -602,7 +603,7 @@ Data koneksi untuk tim aplikasi OLT ada di **Pengaturan → Integrasi → Integr
 
 Super Admin selalu punya tab **Analitik** di menu **Komunitas**: pengguna aktif harian (DAU, WAU, MAU), konten, retensi mingguan, **Saham paling dibahas**, dan **Dari sosial ke order**. Data ini tidak memuat teks pengguna.
 
-Bagian **Tautan berbagi** di tab yang sama mengikuti rentang tanggal di atas halaman. Isinya: jumlah halaman tautan dilihat (pratinjau WhatsApp/Telegram/bot dihitung terpisah), tombol **Buka di …** diketuk, tautan yang langsung membuka aplikasi, unduhan per platform, grafik per hari, dan 10 postingan yang paling banyak dibuka. Yang disimpan hanya hitungan per hari, tanpa IP atau data pengunjung.
+Bagian **Tautan berbagi** di tab yang sama mengikuti rentang tanggal di atas halaman. Isinya: jumlah halaman tautan dilihat (pratinjau WhatsApp/Telegram/bot dihitung terpisah), tombol **Buka di …** diketuk, tautan yang langsung membuka aplikasi, unduhan per platform, grafik per hari, 10 postingan yang paling banyak dibuka, dan 10 profil yang paling banyak dibuka. Angka total dan grafik menggabungkan tautan post dan tautan profil. Yang disimpan hanya hitungan per hari, tanpa IP atau data pengunjung.
 
 ## 4. Untuk Kepatuhan
 

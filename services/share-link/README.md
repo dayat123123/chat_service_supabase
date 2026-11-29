@@ -1,10 +1,10 @@
 # share-link
 
-Halaman publik untuk tautan berbagi post (versi **0.1.6**). Setiap post yang dibagikan mendapat kode pendek 10 karakter. Tautannya berbentuk `https://<domain tautan>/p/<kode>`. Layanan ini hanya memakai Go standard library, berjalan di image distroless nonroot, dan punya subcommand `healthcheck`. Migrasi: `0207_post_share_links.sql`, `0208_share_links_macos.sql` (tautan unduh Mac), `0209_app_identity.sql` (identitas aplikasi dipindah ke Integrasi aplikasi), `0212_share_link_stats.sql` (statistik), `0215_share_link_stats_range.sql` (statistik per rentang tanggal), dan `0216_share_preview_quotes.sql` (post yang dikutip), tes `184_post_share_links_test.sql`, `185_app_identity_test.sql`, `188_share_link_stats_test.sql`, `191_share_link_stats_range_test.sql`, dan `192_share_preview_quotes_test.sql`.
+Halaman publik untuk tautan berbagi post dan profil (versi **0.1.7**). Setiap post yang dibagikan mendapat kode pendek 10 karakter, dengan tautan `https://<domain tautan>/p/<kode>`. Profil memakai handle: `https://<domain tautan>/u/<handle>`. Layanan ini hanya memakai Go standard library, berjalan di image distroless nonroot, dan punya subcommand `healthcheck`. Migrasi: `0207_post_share_links.sql`, `0208_share_links_macos.sql` (tautan unduh Mac), `0209_app_identity.sql` (identitas aplikasi dipindah ke Integrasi aplikasi), `0212_share_link_stats.sql` (statistik), `0215_share_link_stats_range.sql` (statistik per rentang tanggal), `0216_share_preview_quotes.sql` (post yang dikutip), dan `0217_profile_share_links.sql` (tautan profil), tes `184_post_share_links_test.sql`, `185_app_identity_test.sql`, `188_share_link_stats_test.sql`, `191_share_link_stats_range_test.sql`, `192_share_preview_quotes_test.sql`, dan `193_profile_share_links_test.sql`.
 
 ```
 Tautan diklik ──▶ HP dengan aplikasi terpasang: Android App Links / iOS Universal Links langsung membuka aplikasi
-             └──▶ selain itu: browser ──HTTPS──▶ Traefik (SHARE_DOMAIN, /p/*, /.well-known/…) ──▶ share-link:8080
+             └──▶ selain itu: browser ──HTTPS──▶ Traefik (SHARE_DOMAIN, /p/*, /u/*, /.well-known/…) ──▶ share-link:8080
                                                                          │ share_link_config (cache 30 dtk)
                                                                          │ share_post_preview (cache 30 dtk per kode)
                                                                          ▼ gambar: Storage /render/image (imgproxy)
@@ -20,11 +20,14 @@ Tautan diklik ──▶ HP dengan aplikasi terpasang: Android App Links / iOS Un
 | `GET /p/<kode>/avatar` | Avatar penulis 160×160 dari bucket publik `avatars` |
 | `GET /p/<kode>/quote-image`, `GET /p/<kode>/quote-avatar` | Gambar pertama dan avatar penulis post yang dikutip (bila post ini kutipan). Hanya tersedia bila post yang dikutip masih tampil. Post yang dikutip lalu dihapus, ditahan, atau milik akun ter-ban tampil sebagai "Postingan yang dikutip tidak tersedia" tanpa nama dan isi |
 | `GET /p/<kode>/get/<platform>` | `android`, `ios`, `windows`, atau `mac`. Mencatat satu unduhan lalu redirect 302 ke tautan unduh dari Hub. Tautan unduh di halaman post mengarah ke sini; halaman 404 tetap memakai tautan langsung |
+| `GET /u/<handle>` | Halaman profil dengan desain yang sama: avatar, nama, label Resmi/Terverifikasi, @handle, bio (maks. 300 karakter), jumlah postingan, pengikut, dan mengikuti (akun resmi tanpa jumlah mengikuti), bulan bergabung, tombol **Buka di aplikasi** (`<skema>://u/<handle>`), dan tautan unduh. Handle tidak peka huruf besar; tautan kanonik selalu huruf kecil. Halaman ini hanya tersedia untuk **akun resmi** dan profil yang **pernah dibagikan dari aplikasi** (`profile_share_link`), supaya profil lain tidak bisa dibuka hanya dengan menebak handle. Profil terhapus, tamu, staf, atau ter-ban tampil sebagai "Profil tidak tersedia" (404). Postingan profil tidak ditampilkan |
+| `GET /u/<handle>/avatar` | Avatar profil 160×160 dari bucket publik `avatars` |
+| `GET /u/<handle>/get/<platform>`, `POST /u/<handle>/open` | Sama seperti versi `/p/`, dicatat per profil |
 | `POST /p/<kode>/open` | Dikirim script halaman (`navigator.sendBeacon`) saat tombol **Buka di …**, **Baca selengkapnya**, atau chip saham diketuk. Dijawab 204. Percobaan buka otomatis di Windows/Mac tidak dihitung |
 | `GET /.well-known/assetlinks.json` | Digital Asset Links Android (package + fingerprint SHA-256). Jawabannya 404 bila belum ada aplikasi Android |
-| `GET /.well-known/apple-app-site-association` | Universal Links iOS (`appIDs`, path `/p/*`, format lama dan baru). Jawabannya 404 bila belum ada App ID |
+| `GET /.well-known/apple-app-site-association` | Universal Links iOS (`appIDs`, path `/p/*` dan `/u/*`, format lama dan baru). Jawabannya 404 bila belum ada App ID |
 
-File `.well-known` tetap dilayani walau tautan dimatikan, supaya verifikasi aplikasi yang sudah terpasang tidak gagal. Metode selain `GET`/`HEAD` dijawab 405 (kecuali `POST /p/<kode>/open`), path lain 404.
+File `.well-known` tetap dilayani walau tautan dimatikan, supaya verifikasi aplikasi yang sudah terpasang tidak gagal. Metode selain `GET`/`HEAD` dijawab 405 (kecuali `POST /p/<kode>/open` dan `POST /u/<handle>/open`), path lain 404.
 
 ## Privasi
 
@@ -34,6 +37,7 @@ File `.well-known` tetap dilayani walau tautan dimatikan, supaya verifikasi apli
 - **Escape dan CSP.** Semua teks di-escape oleh `html/template`. CSP berbasis hash: hanya satu blok style dan satu script bawaan, gambar hanya dari host sendiri, tanpa form, frame, maupun base. Skema aplikasi divalidasi ulang di layanan sebelum dijadikan link.
 - **Yang tidak dibuka di sini.** Kode di tautan tidak membocorkan ID post. Membuka post di aplikasi tetap butuh login, dan RLS (blokir, moderasi) berlaku seperti biasa.
 - **Statistik tanpa data pribadi.** Yang disimpan hanya hitungan per post per hari (WIB): dilihat, dipratinjau aplikasi chat/bot (dikenali dari User-Agent), tombol buka diketuk, dibuka lewat aplikasi (`resolve_post_share`), dan unduhan per platform. Tidak ada IP, User-Agent, atau cookie yang disimpan. Hitungan dikumpulkan di memori lalu dikirim ke database tiap `STATS_INTERVAL`. Bila database mati, hitungan disimpan untuk percobaan berikutnya. Data harian dihapus setelah 400 hari (cron `share-stats-purge`).
+- **Profil tidak bisa ditebak.** Handle mudah ditebak, jadi `/u/<handle>` hanya terbuka untuk akun resmi dan profil yang pernah dibagikan seseorang dari aplikasi. Profil lain dijawab "Profil tidak tersedia" tanpa membedakan apakah handle itu ada. Bila handle akun resmi diganti dari Hub, tautan lama ikut tidak berlaku.
 - **Pembuatan kode** (`post_share_link`) hanya untuk pengguna login, dengan batas `post_share_link` 120 kode baru per jam. Post yang sama selalu mendapat kode yang sama.
 
 ## Database (0207)
@@ -46,11 +50,15 @@ File `.well-known` tetap dilayani walau tautan dimatikan, supaya verifikasi apli
 | `private.post_share_codes` | `code` (10 alfanumerik) ↔ `post_id` (unik), `created_by`, `created_at`. Ikut terhapus bila post dihapus permanen |
 | `public.post_share_link(p_post_id)` | Untuk pengguna login. Mengembalikan `{code, url, app_url}`. Error `share_links_disabled` (403) atau `post_not_found` (404) |
 | `public.resolve_post_share(p_code)` | Untuk pengguna login. Mengembalikan `post_id`, atau `null` bila post tidak tersedia |
+| `public.profile_share_link(p_user_id)` (0217) | Untuk pengguna login. `p_user_id` kosong = profil sendiri. Mengembalikan `{handle, url, app_url}` dan membuka halaman `/u/<handle>` untuk profil itu. Batas `profile_share_link` 120 profil baru per jam. Error `share_links_disabled` (403) atau `profile_not_found` (404, termasuk profil yang saling blokir, staf, tamu, terhapus, atau ter-ban) |
+| `public.resolve_profile_share(p_handle)` (0217) | Untuk pengguna login. Mengembalikan `profile_id` (dan mencatat pembukaan lewat aplikasi), atau `null` bila profil tidak tersedia |
+| `public.share_profile_preview(p_handle)` (0217) | Khusus `service_role`. `{status, handle, preview, author, bio, follower_count, following_count, post_count, created_at}` |
 | `public.share_link_config()` / `public.share_post_preview(p_code)` | Khusus `service_role` (layanan ini) |
 | `cs_api.share_links()` / `cs_api.admin_save_share_links(p_config)` | Khusus Super Admin (Hub), divalidasi dan tercatat di audit `setting.share_links` (sebelum/sesudah) |
 | `private.post_share_daily` (0212) | Hitungan per `post_id` per hari: `views`, `previews`, `opens`, `app_opens`, `android`, `ios`, `windows`, `mac`. Ikut terhapus bila post dihapus permanen |
 | `public.share_link_record_stats(p_rows)` (0212) | Khusus `service_role`. Maks. 5000 baris `{code, views, previews, opens, android, ios, windows, mac}`. Kode tak dikenal diabaikan, nilai negatif dianggap 0 |
 | `cs_api.share_link_stats_range(p_from, p_to)` (0215) | Khusus Super Admin. Rentang tanggal maks. 366 hari: total, deret harian, dan 10 post teratas. Tampil di Hub **Komunitas → Analitik → Tautan berbagi** dan mengikuti rentang halaman itu. `cs_api.share_link_stats(p_days)` (0212, 7/30/90 hari) tetap ada |
+| `private.profile_share_links` / `private.profile_share_daily` (0217) | Profil yang pernah dibagikan (`profile_id`, `created_by`, `created_at`) dan hitungan harian per profil (kolom sama dengan statistik post). `share_link_record_stats` menerima baris `{handle, …}` selain `{code, …}`, dan `share_link_stats_range` menggabungkan keduanya di total dan deret harian, ditambah `totals.profiles` serta `top_profiles` (10 profil teratas). Cron `profile-share-stats-purge` menghapus data lebih dari 400 hari |
 | `share_post_preview` → `quoted` (0216) | `null` untuk post biasa. Untuk kutipan: `{available, author, body (maks. 280), truncated, created_at, image}`, atau `{available: false}` bila post yang dikutip tidak boleh tampil |
 | `get_client_config` | Flag `post_links` = tautan aktif dan domain sudah diisi. Library hanya menampilkan menu tautan bila flag ini menyala |
 

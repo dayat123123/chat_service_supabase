@@ -61,7 +61,7 @@ select tests.authenticate_agent(:'sinta');
 select throws_ok($$select cs_api.share_link_stats(14)$$, 'PT400', 'invalid_share_stats_days', 'Rentang selain 7/30/90 ditolak');
 select cs_api.share_link_stats(30) as stats \gset
 select is(:'stats'::jsonb -> 'totals',
-  '{"views": 10, "previews": 2, "opens": 3, "app_opens": 2, "android": 1, "ios": 1, "windows": 2, "mac": 1, "posts": 2}'::jsonb,
+  '{"views": 10, "previews": 2, "opens": 3, "app_opens": 2, "android": 1, "ios": 1, "windows": 2, "mac": 1, "posts": 2, "profiles": 0}'::jsonb,
   'Total 30 hari tidak memasukkan data 40 hari lalu');
 select is(jsonb_array_length(:'stats'::jsonb -> 'daily'), 30, 'Deret harian berisi 30 hari termasuk hari kosong');
 select is(:'stats'::jsonb -> 'top' -> 0 ->> 'code', :'code', 'Post paling banyak dilihat ada di urutan pertama');

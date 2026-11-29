@@ -88,6 +88,18 @@ type Quoted struct {
 	Image     *Image    `json:"image"`
 }
 
+type ProfilePreview struct {
+	Status         string    `json:"status"`
+	Handle         string    `json:"handle"`
+	Preview        bool      `json:"preview"`
+	Author         Author    `json:"author"`
+	Bio            string    `json:"bio"`
+	FollowerCount  int       `json:"follower_count"`
+	FollowingCount int       `json:"following_count"`
+	PostCount      int       `json:"post_count"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
 type Stock struct {
 	Code string `json:"code"`
 	Name string `json:"name"`
@@ -144,6 +156,18 @@ func (c *Client) Preview(ctx context.Context, code string) (Preview, error) {
 	}
 	if err := json.Unmarshal(data, &out); err != nil {
 		return out, fmt.Errorf("%w: decode share_post_preview: %v", ErrUnavailable, err)
+	}
+	return out, nil
+}
+
+func (c *Client) ProfilePreview(ctx context.Context, handle string) (ProfilePreview, error) {
+	var out ProfilePreview
+	data, err := c.call(ctx, "share_profile_preview", map[string]any{"p_handle": handle})
+	if err != nil {
+		return out, err
+	}
+	if err := json.Unmarshal(data, &out); err != nil {
+		return out, fmt.Errorf("%w: decode share_profile_preview: %v", ErrUnavailable, err)
 	}
 	return out, nil
 }
