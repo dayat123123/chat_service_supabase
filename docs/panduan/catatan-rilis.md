@@ -6,6 +6,15 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 29 November 2026
 
+### Teks, QR, dan gambar berulang di gambar (migrasi `0220`, layanan baru `image-signals` 0.1.0, Hub)
+
+- Gambar post dan chat (bukan chat CS) kini juga diperiksa untuk **teks dalam gambar** (OCR Tesseract, bahasa Indonesia + Inggris, dicek dengan kebijakan konten yang sama seperti postingan), **QR code** (ZBar), dan **gambar berulang** (perceptual hash: gambar yang sama dari ≥ 3 akun dalam 24 jam, atau mirip gambar yang pernah dihapus moderator).
+- Pemeriksaan berjalan di latar setelah unggahan selesai, jadi unggahan tidak melambat. Gambar yang terkena **ditahan** dan masuk antrean **Komunitas → Moderasi → Gambar ditahan** beserta alasannya; tidak ada yang dihapus otomatis.
+- Semua komponen open source dan berjalan di server sendiri tanpa internet: Tesseract (Apache-2.0), ZBar (LGPL-2.1), dan hash buatan sendiri.
+- Pengaturan di Hub, **Kepatuhan → Kebijakan konten → Ambang gambar**, kartu **Teks, QR & gambar berulang**: aktif/mati per sinyal, jumlah akun dan jendela jam gambar berulang, serta status antrean. Bawaan semua aktif.
+- **Kebutuhan server:** container baru `image-signals` (±1 CPU, 768 MB). OCR memakai CPU sekitar 0,5–2 detik per gambar; naikkan `IMAGE_SIGNALS_CONCURRENCY` atau jumlah replika bila antrean menumpuk (terlihat di pengaturan Hub).
+- **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`). Build image pertama kali mengunduh paket Tesseract dan ZBar dari repositori Debian.
+
 ### Tuning performa dan spesifikasi API integrasi (migrasi `0219`, 11 layanan, Hub)
 
 - **Database (`0219`)**: index baru untuk pola yang sebelumnya memindai seluruh tabel: penggabungan notifikasi like dan follow, tandai baca per room, daftar aktor notifikasi, halaman pengikut untuk notifikasi postingan baru, batas pembuatan room, komentar teratas di feed, sapuan tiket selesai, promosi akun baru, dan pembersihan metrik kesehatan. Trigger postingan tidak lagi menjalankan validasi isi saat yang berubah hanya jumlah like atau komentar. Membuka DM yang sudah ada tidak lagi mencoba membuat room baru, sehingga tidak lagi bisa terkena batas pembuatan room.

@@ -27,7 +27,7 @@ Healer hanya memakai `net/http` bawaan Go (tanpa Docker SDK) dan hanya tiga endp
 
 ## Layanan yang diawasi
 
-Label `olt.autoheal=true` ada di service stateless yang punya healthcheck (`docker/compose.yml`): `traefik`, `kong`, `auth`, `rest`, `realtime`, `storage`, `imgproxy`, `functions`, `pgbouncer`, `auth-bridge`, `notifier`, `janitor`, `classifier`, `media`, `backup`, `integration`, `link-preview`, `cs-console`, `nasabah-gateway`.
+Label `olt.autoheal=true` ada di service stateless yang punya healthcheck (`docker/compose.yml`): `traefik`, `kong`, `auth`, `rest`, `realtime`, `storage`, `imgproxy`, `functions`, `pgbouncer`, `auth-bridge`, `notifier`, `janitor`, `classifier`, `media`, `backup`, `integration`, `link-preview`, `image-signals`, `cs-console`, `nasabah-gateway`.
 
 Sengaja **tanpa** label: `db` (restart database lebih berbahaya daripada menunggu operator), `valkey` (Docker sudah me-restart bila mati; isinya hilang saat restart), `sentinel` (pemantau tidak boleh di-restart oleh yang dipantau), `healer`, serta one-shot `migrate`, `tools`, `volume-init`, dan `studio`/`meta` (admin). Container project lain di host yang sama (mis. stack lain di Docker Desktop) tidak pernah disentuh, walau berlabel `olt.autoheal`.
 

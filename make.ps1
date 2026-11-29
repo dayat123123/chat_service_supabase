@@ -20,7 +20,7 @@ param(
                  'e2e-windows', 'web-example', 'license-audit', 'perf-flutter', 'smoke', 'backup', 'restore',
                  'gen-secrets', 'gen-keys', 'anon-key', 'admin-up', 'admin-down', 'psql',
                  'dummy-token', 'smoke-dummy', 'test-dummy-olt', 'test-nasabah-gateway', 'test-notifier', 'test-janitor', 'test-flutter-it-dummy', 'e2e-windows-dummy',
-                 'test-media', 'test-sentinel', 'test-healer', 'test-backup', 'test-integration', 'test-research', 'test-link-preview', 'test-share-link', 'test-classifier', 'check-go-comments', 'secrets-scan',
+                 'test-media', 'test-sentinel', 'test-healer', 'test-backup', 'test-integration', 'test-research', 'test-link-preview', 'test-share-link', 'test-image-signals', 'test-classifier', 'check-go-comments', 'secrets-scan',
                  'backup-snapshots', 'restore-pitr',
                  'smoke-cs', 'cs-race', 'cs-demo',
                  'cs-staff', 'cs-bootstrap-admin', 'cs-mfa-reset', 'cs-console-react', 'test-cs-console', 'e2e-cs-console',
@@ -323,6 +323,7 @@ switch ($Target) {
   test-research  Research service unit tests (Go, in a container)
   test-link-preview  Link preview unit tests (Go, in a container)
   test-share-link    Share link pages unit tests (Go, in a container)
+  test-image-signals  Image signals (OCR, QR, perceptual hash) unit tests (Go, in a container)
   test-classifier  NSFW classifier unit tests (Go + cgo, in a container)
   check-go-comments  Ensure Go code has no comments (other than directives)
   secrets-scan   Scan git history with gitleaks (.gitleaks.toml)
@@ -406,6 +407,7 @@ switch ($Target) {
         & $PSCommandPath test-research
         & $PSCommandPath test-link-preview
         & $PSCommandPath test-share-link
+        & $PSCommandPath test-image-signals
         & $PSCommandPath test-classifier
         & $PSCommandPath check-go-comments
     }
@@ -561,7 +563,7 @@ switch ($Target) {
         $src = Join-Path $PSScriptRoot 'services/janitor'
         Invoke-Docker @('run', '--rm', '-v', "${src}:/src", '-w', '/src', $GoImage, 'go', 'test', './...')
     }
-    { $_ -in 'test-media', 'test-sentinel', 'test-healer', 'test-backup', 'test-integration', 'test-research', 'test-link-preview', 'test-share-link' } {
+    { $_ -in 'test-media', 'test-sentinel', 'test-healer', 'test-backup', 'test-integration', 'test-research', 'test-link-preview', 'test-share-link', 'test-image-signals' } {
         $src = Join-Path $PSScriptRoot ('services/' + $Target.Substring(5))
         Invoke-Docker @('run', '--rm', '-v', "${src}:/src", '-w', '/src', $GoImage, 'go', 'test', './...')
     }

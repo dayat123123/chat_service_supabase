@@ -815,7 +815,7 @@ Antrean yang tampil mengikuti izin:
 |---|---|---|
 | **Laporan** | Moderasi atau Sanksi | Laporan pengguna, diurutkan menurut prioritas (jumlah laporan, jenis: penipuan dan pom-pom saham lebih berat). **Sembunyikan**, **Hapus**, **Pulihkan**, **Setujui**, atau **Abaikan** |
 | **Konten ditahan** | Moderasi | Konten yang ditahan kebijakan konten atau deteksi manipulasi. **Loloskan**, **Sembunyikan**, atau **Hapus** |
-| **Gambar ditahan** | Moderasi | Gambar yang skornya melewati ambang tahan, tampil buram. Klik **Tampilkan** hanya bila perlu. **Loloskan** atau **Hapus gambar** |
+| **Gambar ditahan** | Moderasi | Gambar yang skornya melewati ambang tahan, atau yang ditahan karena **teks dalam gambar** (nomor WA, ajakan grup, kata terlarang), **QR code**, **gambar berulang** dari banyak akun, atau **mirip gambar yang pernah dihapus**. Kartu menampilkan alasannya: cuplikan teks hasil baca, isi QR, atau jumlah akun. Gambar tampil buram; klik **Tampilkan** hanya bila perlu. **Loloskan** atau **Hapus gambar**. Gambar yang dihapus otomatis masuk daftar blokir, sehingga unggahan ulang yang mirip langsung ditahan |
 | **Indikasi manipulasi** | Moderasi | Alert manipulasi saham. **Tandai ditinjau** (aksi otomatis tetap berjalan) atau **Tolak alert** (bukan manipulasi: posting yang ditahan dilepas dan slow mode dari alert dimatikan) |
 | **Banding** | Moderasi (banding konten) / Sanksi (banding sanksi) | Banding dari pengguna. **Terima** atau **Tolak** dengan catatan 5–1.000 karakter yang dikirim ke pengguna |
 

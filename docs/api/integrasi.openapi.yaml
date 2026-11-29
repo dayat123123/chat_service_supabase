@@ -501,7 +501,139 @@ paths:
           $ref: '#/components/responses/RisetError'
       x-scope: research
 components:
+  responses:
+    GatewayError:
+      description: 'Error dari gateway integrasi, body `{"error": "<kode>", "message": "<penjelasan>"}`.
+
+
+        | HTTP | `error` |
+
+        |---|---|
+
+        | 400 | `invalid_json`, `invalid_batch` |
+
+        | 401 | `missing_key`, `invalid_key` |
+
+        | 403 | `scope_forbidden`, `ip_not_allowed` |
+
+        | 404 | `not_found` |
+
+        | 405 | `method_not_allowed` |
+
+        | 409 | `official_inactive` |
+
+        | 413 | `body_too_large` |
+
+        | 429 | `rate_limited`, `too_many_auth_failures` |
+
+        | 503 | `unavailable`, `busy` |
+
+        '
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Ada pada 429, 503, dan 403 account_rejoin_cooldown
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GatewayError'
+    Error:
+      description: '| HTTP | `error` |
+
+        |---|---|
+
+        | 401 | `missing_key`, `invalid_key` |
+
+        | 403 | `scope_forbidden`, `ip_not_allowed` |
+
+        | 404 | `not_found` |
+
+        | 405 | `method_not_allowed` (header `Allow: GET`) |
+
+        | 429 | `rate_limited`, `too_many_auth_failures` |
+
+        | 503 | `unavailable`, `busy` |
+
+        '
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RisetError:
+      description: '| HTTP | `error` |
+
+        |---|---|
+
+        | 400 | `not_zip`, `no_instance`, `zip_unsafe`, `empty_body`, `invalid_id`, `invalid_document`, `invalid_document_name`,
+        `incomplete_body`, `invalid_sha256` |
+
+        | 401 | `missing_key`, `invalid_key` |
+
+        | 403 | `scope_forbidden`, `ip_not_allowed` |
+
+        | 404 | `not_found`, `file_not_found` |
+
+        | 405 | `method_not_allowed` (header `Allow`) |
+
+        | 409 | `file_rejected`, `too_many_documents` |
+
+        | 411 | `length_required` |
+
+        | 413 | `body_too_large` |
+
+        | 415 | `unsupported_media_type`, `unsupported_document_type` |
+
+        | 429 | `rate_limited`, `too_many_auth_failures` |
+
+        | 503 | `busy`, `unavailable` |
+
+        '
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RisetRetryAfter'
+        X-Request-Id:
+          $ref: '#/components/headers/RisetRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RisetError'
   schemas:
+    GatewayError:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: string
+          examples:
+          - invalid_token
+          - rate_limited
+          - file_too_large
+          - scope_forbidden
+          - account_rejoin_cooldown
+        message:
+          type: string
+        retry_at:
+          type: string
+          format: date-time
+          description: 'Hanya pada account_rejoin_cooldown: kapan login boleh dicoba lagi'
+    LocalizedText:
+      oneOf:
+      - type: string
+      - type: object
+        required:
+        - id
+        properties:
+          id:
+            type: string
+          en:
+            type: string
     NotifyMessage:
       type: object
       required:
@@ -607,25 +739,6 @@ components:
           - info
           - promo
           default: info
-    GatewayError:
-      type: object
-      required:
-      - error
-      properties:
-        error:
-          type: string
-          examples:
-          - invalid_token
-          - rate_limited
-          - file_too_large
-          - scope_forbidden
-          - account_rejoin_cooldown
-        message:
-          type: string
-        retry_at:
-          type: string
-          format: date-time
-          description: 'Hanya pada account_rejoin_cooldown: kapan login boleh dicoba lagi'
     NotifyResult:
       type: object
       properties:
@@ -677,17 +790,6 @@ components:
           type: integer
         inbox:
           type: integer
-    LocalizedText:
-      oneOf:
-      - type: string
-      - type: object
-        required:
-        - id
-        properties:
-          id:
-            type: string
-          en:
-            type: string
     Uuid:
       type: string
       format: uuid
@@ -1623,108 +1725,6 @@ components:
                 - string
                 - 'null'
                 format: date-time
-  responses:
-    GatewayError:
-      description: 'Error dari gateway integrasi, body `{"error": "<kode>", "message": "<penjelasan>"}`.
-
-
-        | HTTP | `error` |
-
-        |---|---|
-
-        | 400 | `invalid_json`, `invalid_batch` |
-
-        | 401 | `missing_key`, `invalid_key` |
-
-        | 403 | `scope_forbidden`, `ip_not_allowed` |
-
-        | 404 | `not_found` |
-
-        | 405 | `method_not_allowed` |
-
-        | 409 | `official_inactive` |
-
-        | 413 | `body_too_large` |
-
-        | 429 | `rate_limited`, `too_many_auth_failures` |
-
-        | 503 | `unavailable`, `busy` |
-
-        '
-      headers:
-        Retry-After:
-          schema:
-            type: integer
-          description: Ada pada 429, 503, dan 403 account_rejoin_cooldown
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/GatewayError'
-    Error:
-      description: '| HTTP | `error` |
-
-        |---|---|
-
-        | 401 | `missing_key`, `invalid_key` |
-
-        | 403 | `scope_forbidden`, `ip_not_allowed` |
-
-        | 404 | `not_found` |
-
-        | 405 | `method_not_allowed` (header `Allow: GET`) |
-
-        | 429 | `rate_limited`, `too_many_auth_failures` |
-
-        | 503 | `unavailable`, `busy` |
-
-        '
-      headers:
-        Retry-After:
-          $ref: '#/components/headers/RetryAfter'
-        X-Request-Id:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    RisetError:
-      description: '| HTTP | `error` |
-
-        |---|---|
-
-        | 400 | `not_zip`, `no_instance`, `zip_unsafe`, `empty_body`, `invalid_id`, `invalid_document`, `invalid_document_name`,
-        `incomplete_body`, `invalid_sha256` |
-
-        | 401 | `missing_key`, `invalid_key` |
-
-        | 403 | `scope_forbidden`, `ip_not_allowed` |
-
-        | 404 | `not_found`, `file_not_found` |
-
-        | 405 | `method_not_allowed` (header `Allow`) |
-
-        | 409 | `file_rejected`, `too_many_documents` |
-
-        | 411 | `length_required` |
-
-        | 413 | `body_too_large` |
-
-        | 415 | `unsupported_media_type`, `unsupported_document_type` |
-
-        | 429 | `rate_limited`, `too_many_auth_failures` |
-
-        | 503 | `busy`, `unavailable` |
-
-        '
-      headers:
-        Retry-After:
-          $ref: '#/components/headers/RisetRetryAfter'
-        X-Request-Id:
-          $ref: '#/components/headers/RisetRequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/RisetError'
   parameters:
     RequestId:
       name: X-Request-Id
