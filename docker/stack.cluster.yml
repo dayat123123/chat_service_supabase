@@ -152,6 +152,11 @@ services:
     deploy:
       <<: *deploy
       replicas: 1
+  image-signals:
+    image: ${REGISTRY}/olt-social/image-signals:0.1.0
+    deploy:
+      <<: *deploy
+      replicas: 1
   share-link:
     image: ${REGISTRY}/olt-social/share-link:0.1.8
     deploy:

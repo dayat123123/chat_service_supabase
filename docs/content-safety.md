@@ -234,6 +234,23 @@ tidak diklasifikasi ulang; keputusan selalu dihitung ulang dengan ambang terbaru
 menolak `image_path` tanpa verdict `allow`. Gambar pratinjau lama (sebelum 0.2.0) dilepas saat migrasi dan
 diklasifikasi saat link muncul lagi.
 
+### Teks, QR, dan gambar berulang (`0220`, layanan `image-signals`)
+
+Classifier hanya mengenali konten seksual. Pompom dan penipuan sering lolos lewat **gambar**: screenshot berisi nomor WA, ajakan grup "sinyal saham", QR ke grup atau situs, atau gambar promosi yang sama disebar banyak akun. Setelah gambar post atau chat (bukan chat CS) tersimpan, trigger `_70_media_signals_enqueue` di `storage.objects` memasukkannya ke `private.media_signal_jobs`. Layanan `image-signals` memproses antrean itu tanpa memperlambat unggahan:
+
+| Sinyal | Cara | Ditahan bila |
+|---|---|---|
+| Teks dalam gambar (`text`) | OCR Tesseract (bahasa Indonesia + Inggris), lalu `private.policy_eval(teks, 'post')`: kata terlarang, nomor telepon, tautan, dan frasa promosi dengan aturan yang sama seperti postingan | Hasil kebijakan bukan `allow` |
+| QR code (`qr`) | ZBar membaca isi QR, lalu `policy_eval` atas isinya | Isinya berisi tautan atau apa pun yang tidak `allow` |
+| Gambar berulang (`duplicate`) | Perceptual hash (dHash 64-bit) dibandingkan dengan gambar 24 jam terakhir (jarak Hamming ≤ 3, dicari lewat 4 indeks band 16-bit) | Gambar yang sama diunggah ≥ 3 akun berbeda (bisa diatur) |
+| Mirip gambar yang pernah dihapus (`blocklisted`) | Hash gambar yang dihapus moderator masuk `private.media_hash_blocklist` secara otomatis | Hash baru berjarak ≤ 3 dari daftar itu |
+
+- Gambar yang ditahan masuk `private.media_reviews` (antrean **Gambar ditahan** yang sama dengan NSFW) dengan `model` `image-signals@1`, `category` alasan pertama, dan kolom `signals` berisi cuplikan teks (maks. 500 karakter), isi QR, jumlah akun, atau rujukan daftar blokir. Sejak itu gambar hanya terlihat oleh pengunggahnya dan moderator, seperti gambar NSFW yang ditahan.
+- Gambar polos (hash dengan ≤ 3 atau ≥ 61 bit aktif) tidak dipakai untuk pencocokan, supaya latar putih atau hitam tidak saling cocok.
+- OCR bisa salah baca, jadi sinyal ini hanya **menahan untuk ditinjau**, tidak pernah langsung menghapus.
+- Antrean: maks. 3 percobaan dengan jeda bertambah; objek hilang atau bukan gambar langsung gagal. Data hash dan teks disimpan 30 hari, riwayat pekerjaan 7 hari (cron `media-signals-purge`); daftar blokir disimpan permanen.
+- Pengaturan di Hub, Kepatuhan → Kebijakan konten → Ambang gambar (kartu **Teks, QR & gambar berulang**): aktif/mati per sinyal, jumlah akun dan jendela jam gambar berulang, dan status antrean (`cs_api.media_signals`, `cs_api.compliance_set_media_signals`, audit `media.signals_set`).
+
 ## 10. Yang bisa diatur dari web CS
 
 | Pengaturan | Siapa | RPC |
@@ -247,6 +264,7 @@ diklasifikasi saat link muncul lagi.
 | Uji teks terhadap aturan | Kepatuhan | `compliance_test_content` |
 | Kata terlarang + import Excel | Kepatuhan | `compliance_*_banned_word*` (0051) |
 | Ambang gambar NSFW (upload media dan gambar pratinjau link) | Kepatuhan | `compliance_image_thresholds`, `compliance_set_image_thresholds` (0079) |
+| Teks, QR, dan gambar berulang | Kepatuhan, Super Admin | `media_signals`, `compliance_set_media_signals` (0220) |
 | Ambang deteksi manipulasi, aksi otomatis, jam ramai | Kepatuhan | `compliance_manipulation_settings`, `compliance_set_manipulation_settings` |
 | Antrean konten ditahan | `community.moderate` | `community_held_content` + `community_resolve_report` |
 | Alert manipulasi | `community.moderate` | `community_manipulation_alerts`, `community_manipulation_review`, `community_manipulation_accounts` |
