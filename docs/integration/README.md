@@ -345,6 +345,10 @@ Untuk sistem yang memiliki data riset, saat ini file XBRL laporan keuangan dari 
 
 Untuk backend OLT: harga penutupan harian (OHLC) semua saham, dikirim setiap hari bursa setelah penutupan. Dipakai untuk menilai **Jejak ide** di aplikasi. Butuh izin **Kirim harga harian** (`market_data`), maks. 1.000 baris per request. **Panduan lengkap: [harga-pasar.md](harga-pasar.md).**
 
+## 4d. Spesifikasi lengkap
+
+Semua endpoint di atas tersedia dalam satu file OpenAPI 3.1: [docs/api/integrasi.openapi.yaml](../api/integrasi.openapi.yaml), lengkap dengan izin per endpoint (`x-scope`), body, contoh respons, dan kode error. Ringkasannya juga tampil di Hub, **Pengaturan → API Integrasi → Dokumentasi API**. Setelah mengubah spesifikasi API integrasi, jalankan `python scripts/integration-api.py <path katalog Hub>` untuk membuat ulang file gabungan dan katalog Hub (`src/features/integration-keys/api-catalog.json` di repo Hub).
+
 ## 5. Mengelola API key (Super Admin)
 
 RPC untuk web CS (semua tercatat di Kepatuhan → Jejak Audit sebagai `integration.key_create`, `integration.key_update`, `integration.key_revoke`, tanpa isi key; pemberian/pencabutan `notify_broadcast` terlihat di perubahan `scopes`):

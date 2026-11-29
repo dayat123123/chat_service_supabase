@@ -47,7 +47,7 @@ func Load() (Config, error) {
 		PollInterval:      durationEnv("POLL_INTERVAL", time.Second, &errs),
 		HeartbeatInterval: durationEnv("HEARTBEAT_INTERVAL", 30*time.Second, &errs),
 		SendTimeout:       durationEnv("SEND_TIMEOUT", 10*time.Second, &errs),
-		CredentialsReload: durationEnv("CREDENTIALS_RELOAD", 5*time.Second, &errs),
+		CredentialsReload: durationEnv("CREDENTIALS_RELOAD", 30*time.Second, &errs),
 		ShutdownTimeout:   durationEnv("SHUTDOWN_TIMEOUT", 20*time.Second, &errs),
 		JWTSecret:         []byte(secretEnv("JWT_SECRET", &errs)),
 	}

@@ -20,6 +20,7 @@ const (
 	ServiceLabel = "com.docker.compose.service"
 	maxResponse  = 4 << 20
 	maxOutput    = 300
+	idleConns    = 8
 )
 
 var idPattern = regexp.MustCompile(`^[0-9a-f]{12,64}$`)
@@ -91,8 +92,9 @@ func New(opts Options) *Client {
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 				return dialer.DialContext(ctx, "unix", socket)
 			},
-			MaxIdleConns:    2,
-			IdleConnTimeout: 30 * time.Second,
+			MaxIdleConns:        idleConns,
+			MaxIdleConnsPerHost: idleConns,
+			IdleConnTimeout:     30 * time.Second,
 		}
 	}
 	base := opts.BaseURL

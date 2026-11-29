@@ -37,7 +37,7 @@ func TestUploadAndDownload(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	c := New(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 5*time.Second)
+	c := New(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 5*time.Second, 4)
 	ctx := context.Background()
 	if err := c.Upload(ctx, "api/abc/report.zip", []byte("PK")); err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestPutGetAndRemoveInOtherBuckets(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	c := New(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 5*time.Second)
+	c := New(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 5*time.Second, 4)
 	ctx := context.Background()
 	body := strings.NewReader("%PDF-1.7 body")
 	if err := c.Put(ctx, PostFiles, "research/abc/file.pdf", "application/pdf", io.NopCloser(body), 13); err != nil {
@@ -123,5 +123,13 @@ func TestPutGetAndRemoveInOtherBuckets(t *testing.T) {
 	}
 	if len(removed) != 3 || removed[0] != "/object/post-files/research/abc/file.pdf" {
 		t.Fatalf("removed = %v", removed)
+	}
+}
+
+func TestClientKeepsAnIdleConnectionPerUpload(t *testing.T) {
+	c := New("http://storage", []byte(strings.Repeat("s", 40)), "supabase", time.Second, 3)
+	transport, ok := c.http.Transport.(*http.Transport)
+	if !ok || transport.MaxIdleConnsPerHost != 3 {
+		t.Fatalf("transport = %#v", c.http.Transport)
 	}
 }

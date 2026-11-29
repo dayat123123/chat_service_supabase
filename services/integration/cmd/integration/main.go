@@ -25,7 +25,7 @@ import (
 
 const (
 	service = "integration"
-	version = "0.4.0"
+	version = "0.4.1"
 )
 
 func main() {
@@ -49,7 +49,7 @@ func run(cfg config.Config, log *slog.Logger, startedAt time.Time) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	rest := store.NewPostgREST(cfg.PostgRESTURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout)
+	rest := store.NewPostgREST(cfg.PostgRESTURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout, cfg.MaxConcurrent+2)
 	keyCache := keys.NewCache(rest, cfg.KeyCacheTTL)
 	var beats *heartbeat.Loop
 	api := server.New(server.Options{

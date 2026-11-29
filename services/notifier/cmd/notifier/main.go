@@ -17,7 +17,7 @@ import (
 	"olt-social/notifier/internal/worker"
 )
 
-const version = "0.2.0"
+const version = "0.2.1"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
@@ -46,6 +46,7 @@ func run(cfg config.Config, log *slog.Logger, startedAt time.Time) error {
 		TokenURL:    cfg.OAuthTokenURL,
 		ChannelID:   cfg.AndroidChannelID,
 		SendTimeout: cfg.SendTimeout,
+		Connections: cfg.Concurrency,
 	})
 	w := worker.New(worker.Options{
 		Store:             queue,

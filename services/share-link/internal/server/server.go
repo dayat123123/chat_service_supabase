@@ -34,6 +34,7 @@ const (
 	routeOther      = "other"
 
 	staleSettings  = 10 * time.Minute
+	settingsRetry  = 5 * time.Second
 	imageSlots     = 16
 	descriptionMax = 200
 )
@@ -133,12 +134,16 @@ type Server struct {
 	opts Options
 	csp  string
 
-	settingsMu sync.Mutex
-	settings   store.Settings
-	settingsAt time.Time
+	settingsMu       sync.Mutex
+	settings         store.Settings
+	settingsAt       time.Time
+	settingsFailedAt time.Time
+	settingsFlight   *flight[store.Settings]
 
-	previews cache[store.Preview]
-	profiles cache[store.ProfilePreview]
+	previews       cache[store.Preview]
+	profiles       cache[store.ProfilePreview]
+	previewFlights group[store.Preview]
+	profileFlights group[store.ProfilePreview]
 
 	images chan struct{}
 
@@ -251,49 +256,82 @@ func parseTarget(path string) (target, string, bool) {
 
 func (s *Server) loadSettings(ctx context.Context) (store.Settings, error) {
 	s.settingsMu.Lock()
-	defer s.settingsMu.Unlock()
 	now := s.opts.Now()
+	cached := s.settings
 	if !s.settingsAt.IsZero() && now.Sub(s.settingsAt) < s.opts.ConfigTTL {
-		return s.settings, nil
+		s.settingsMu.Unlock()
+		return cached, nil
 	}
-	fresh, err := s.opts.Source.Settings(ctx)
+	usable := !s.settingsAt.IsZero() && now.Sub(s.settingsAt) < staleSettings
+	if usable && (s.settingsFlight != nil || (!s.settingsFailedAt.IsZero() && now.Sub(s.settingsFailedAt) < settingsRetry)) {
+		s.settingsMu.Unlock()
+		return cached, nil
+	}
+	f := s.settingsFlight
+	if f == nil {
+		f = newFlight[store.Settings]()
+		s.settingsFlight = f
+		go s.refreshSettings(ctx, f, now)
+	}
+	s.settingsMu.Unlock()
+	settings, err := f.wait(ctx)
+	if err != nil && usable && ctx.Err() != nil {
+		return cached, nil
+	}
+	return settings, err
+}
+
+func (s *Server) refreshSettings(ctx context.Context, f *flight[store.Settings], started time.Time) {
+	runCtx, cancel := detach(ctx)
+	defer cancel()
+	fresh, err := protect(func() (store.Settings, error) { return s.opts.Source.Settings(runCtx) })
+	s.settingsMu.Lock()
 	if err != nil {
 		s.failed(err)
-		if !s.settingsAt.IsZero() && now.Sub(s.settingsAt) < staleSettings {
-			return s.settings, nil
+		s.settingsFailedAt = s.opts.Now()
+		if !s.settingsAt.IsZero() && started.Sub(s.settingsAt) < staleSettings {
+			f.value = s.settings
+		} else {
+			f.err = err
 		}
-		return store.Settings{}, err
+	} else {
+		s.failures.Store(0)
+		s.settings, s.settingsAt = fresh, started
+		s.settingsFailedAt = time.Time{}
+		f.value = fresh
 	}
-	s.failures.Store(0)
-	s.settings, s.settingsAt = fresh, now
-	return fresh, nil
+	s.settingsFlight = nil
+	s.settingsMu.Unlock()
+	close(f.done)
 }
 
 func (s *Server) loadPreview(ctx context.Context, code string) (store.Preview, error) {
-	return load(ctx, s, &s.previews, code, s.opts.Source.Preview)
+	return load(ctx, s, &s.previews, &s.previewFlights, code, s.opts.Source.Preview)
 }
 
 func (s *Server) loadProfile(ctx context.Context, handle string) (store.ProfilePreview, error) {
-	return load(ctx, s, &s.profiles, handle, s.opts.Source.ProfilePreview)
+	return load(ctx, s, &s.profiles, &s.profileFlights, handle, s.opts.Source.ProfilePreview)
 }
 
-func load[T any](ctx context.Context, s *Server, c *cache[T], key string, fetch func(context.Context, string) (T, error)) (T, error) {
+func load[T any](ctx context.Context, s *Server, c *cache[T], g *group[T], key string, fetch func(context.Context, string) (T, error)) (T, error) {
 	now := s.opts.Now()
 	if s.opts.PreviewTTL > 0 {
 		if value, ok := c.get(key, now, s.opts.PreviewTTL); ok {
 			return value, nil
 		}
 	}
-	value, err := fetch(ctx, key)
-	if err != nil {
-		s.failed(err)
-		return value, err
-	}
-	s.failures.Store(0)
-	if s.opts.PreviewTTL > 0 && s.opts.PreviewCacheSize > 0 {
-		c.put(key, value, now, s.opts.PreviewTTL, s.opts.PreviewCacheSize)
-	}
-	return value, nil
+	return g.do(ctx, key, func(ctx context.Context) (T, error) {
+		value, err := fetch(ctx, key)
+		if err != nil {
+			s.failed(err)
+			return value, err
+		}
+		s.failures.Store(0)
+		if s.opts.PreviewTTL > 0 && s.opts.PreviewCacheSize > 0 {
+			c.put(key, value, now, s.opts.PreviewTTL, s.opts.PreviewCacheSize)
+		}
+		return value, nil
+	})
 }
 
 func (s *Server) failed(err error) {

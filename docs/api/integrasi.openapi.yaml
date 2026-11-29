@@ -1,0 +1,1770 @@
+openapi: 3.1.0
+info:
+  title: Rendezvous API Integrasi
+  version: 2026.11.29
+  description: 'Semua endpoint server ke server di `/integration/v1`. Setiap request memakai API key integrasi (`Authorization:
+    Bearer oik_…`) yang dibuat Super Admin di Hub, Pengaturan → API Integrasi, dengan izin (`x-scope`) sesuai endpoint. Key
+    hanya untuk server, tidak boleh dipasang di aplikasi atau browser. Field baru bisa ditambah tanpa pemberitahuan; abaikan
+    field yang tidak dikenal.'
+servers:
+- url: https://{domain}
+  variables:
+    domain:
+      default: api.contoh.co.id
+security:
+- integrationKey: []
+tags:
+- name: Integrasi server
+- name: Bot resmi
+- name: Harga harian
+- name: Kesehatan sistem
+- name: Riset
+paths:
+  /integration/v1/notify/messages:
+    post:
+      tags:
+      - Integrasi server
+      operationId: notifyMessages
+      summary: Kirim notifikasi dari server host
+      description: 'Dipanggil server (bukan aplikasi). API key integrasi dibuat Super Admin di Hub, berawalan `oik_`, dan
+        bisa
+
+        dibatasi IP. Maksimal 500 pesan per request dan body 2 MiB. Panduan lengkap: `docs/integration/README.md`.
+
+
+        | Target | Pengiriman | Izin key |
+
+        |---|---|---|
+
+        | `cust_id` / `{"cust_id"}` | Sinkron ke semua login pemilik rekening | `notify` |
+
+        | `{"olt_user_id"}` | Sinkron ke satu login (mis. alert harga) | `notify` |
+
+        | `{"olt_user_ids"}`, `{"audience": "all"}`, `{"audience": "stock_watchers"}` | Siaran asinkron | `notify` + `notify_broadcast`
+        |
+
+        '
+      security:
+      - integrationKey: []
+      parameters:
+      - name: X-Request-Id
+        in: header
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - messages
+              properties:
+                messages:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    $ref: '#/components/schemas/NotifyMessage'
+            example:
+              messages:
+              - id: pa-8812-20261118
+                target:
+                  olt_user_id: '1001'
+                kind: olt.price_alert.above
+                title: BBCA menyentuh 10.000
+                data:
+                  stock: BBCA
+                  alert_id: '8812'
+                collapse_key: pa-BBCA
+                ttl_seconds: 3600
+      responses:
+        '200':
+          description: Hasil per pesan (pesan yang tidak valid tidak menggagalkan pesan lain)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifyResult'
+        '400':
+          $ref: '#/components/responses/GatewayError'
+        '401':
+          $ref: '#/components/responses/GatewayError'
+        '403':
+          $ref: '#/components/responses/GatewayError'
+        '413':
+          $ref: '#/components/responses/GatewayError'
+        '429':
+          $ref: '#/components/responses/GatewayError'
+        '503':
+          $ref: '#/components/responses/GatewayError'
+      x-scope: notify
+  /integration/v1/bot/posts:
+    post:
+      tags:
+      - Bot resmi
+      operationId: botPosts
+      summary: Terbitkan postingan atas nama akun resmi
+      description: Untuk sistem otomatis (berita pasar, aksi korporasi) yang memposting atas nama satu akun resmi yang dipilih
+        Super Admin saat membuat key. Postingan langsung terbit dengan label Bot. Maks. 50 postingan per request dan `integration.bot_posts_per_hour`
+        (bawaan 30) per key per jam. Batch ditolak `409 official_inactive` bila akun resminya dinonaktifkan.
+      security:
+      - integrationKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - posts
+              properties:
+                posts:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/BotPost'
+            example:
+              posts:
+              - id: ca-BBCA-20261103-dividen
+                body: 'Aksi korporasi $BBCA: dividen tunai Rp 270/saham, cum date 10 Nov 2026.'
+      responses:
+        '200':
+          description: Hasil per postingan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotPostResult'
+              example:
+                results:
+                - index: 0
+                  id: ca-BBCA-20261103-dividen
+                  status: published
+                  post_id: 7c1f2b0e-0c4e-4a52-9b8e-2f3d4a5b6c7d
+                  moderation_status: visible
+                published: 1
+                duplicate: 0
+                rejected: 0
+                invalid: 0
+                rate_limited: 0
+        '400':
+          $ref: '#/components/responses/GatewayError'
+        '401':
+          $ref: '#/components/responses/GatewayError'
+        '403':
+          $ref: '#/components/responses/GatewayError'
+        '409':
+          $ref: '#/components/responses/GatewayError'
+        '413':
+          $ref: '#/components/responses/GatewayError'
+        '429':
+          $ref: '#/components/responses/GatewayError'
+        '503':
+          $ref: '#/components/responses/GatewayError'
+      x-scope: bot_post
+  /integration/v1/market/daily-prices:
+    post:
+      tags:
+      - Harga harian
+      operationId: marketDailyPrices
+      summary: Kirim harga harian (OHLC) saham
+      description: Dikirim backend OLT setiap hari bursa setelah penutupan, plus riwayat 1 tahun sekali di awal. Dipakai untuk
+        menilai Jejak ide. Kode dan tanggal yang sama menimpa data lama. Maks. 1.000 baris per request; baris yang tidak valid
+        dilaporkan per indeks tanpa menggagalkan baris lain.
+      security:
+      - integrationKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - prices
+              properties:
+                prices:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    $ref: '#/components/schemas/DailyPrice'
+            example:
+              prices:
+              - code: BBCA
+                date: '2026-11-27'
+                open: 9950
+                high: 10050
+                low: 9900
+                close: 10000
+                volume: 48210000
+              - code: ABCD
+                date: '2026-11-27'
+                suspended: true
+      responses:
+        '200':
+          description: Ringkasan baris yang diterima dan ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyPriceResult'
+              example:
+                accepted: 2
+                rejected: 0
+                errors: []
+                days:
+                - '2026-11-27'
+                gaps: 0
+        '400':
+          $ref: '#/components/responses/GatewayError'
+        '401':
+          $ref: '#/components/responses/GatewayError'
+        '403':
+          $ref: '#/components/responses/GatewayError'
+        '413':
+          $ref: '#/components/responses/GatewayError'
+        '429':
+          $ref: '#/components/responses/GatewayError'
+        '503':
+          $ref: '#/components/responses/GatewayError'
+      x-scope: market_data
+  /integration/v1/system/health:
+    get:
+      tags:
+      - Kesehatan sistem
+      operationId: systemHealth
+      summary: Kesehatan sistem
+      description: 'Status keseluruhan, pemeriksaan yang sedang gagal, alert aktif dan riwayat 7 hari, instance layanan, probe,
+
+        disk, database, antrean, cron, backup, dan ringkasan kanal alert. Dievaluasi sekitar setiap 30 detik.
+
+
+        Tidak dikirim: alamat internal probe, lokasi backup, serta email, host SMTP, dan chat ID Telegram kanal alert.
+
+        '
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Kesehatan sistem saat ini
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemHealth'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+      x-scope: health_read
+  /integration/v1/system/nodes:
+    get:
+      tags:
+      - Kesehatan sistem
+      operationId: systemNodes
+      summary: Peta layanan
+      description: 'Setiap container (status, health, replika, restart, CPU, memori), probe, restart otomatis 24 jam terakhir,
+        dan
+
+        versi tiap layanan. Laporan container diperbarui sekitar setiap 10 detik; `stale` true bila pemantau berhenti.
+
+        '
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Peta layanan saat ini
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemNodes'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+      x-scope: health_read
+  /integration/v1/research:
+    post:
+      tags:
+      - Riset
+      operationId: submitResearch
+      summary: Kirim satu file laporan
+      description: 'Body adalah isi file zip (bukan JSON, bukan multipart). Maksimal 8 MiB, tepat satu file `.xbrl` di dalamnya,
+
+        maksimal 16 file, maksimal 32 MiB setelah dibuka. Batas 120 file per key per jam; 2 unggahan diproses
+
+        bersamaan di server.
+
+        '
+      parameters:
+      - $ref: '#/components/parameters/RisetRequestId'
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema:
+              type: string
+              format: binary
+          application/x-zip-compressed:
+            schema:
+              type: string
+              format: binary
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '202':
+          description: File baru masuk antrean.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RisetRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+        '200':
+          description: File ini sudah pernah dikirim key yang sama (`resubmitted` true), atau isinya sudah pernah diurai (`status`
+            duplicate).
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RisetRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+        '400':
+          $ref: '#/components/responses/RisetError'
+        '401':
+          $ref: '#/components/responses/RisetError'
+        '403':
+          $ref: '#/components/responses/RisetError'
+        '405':
+          $ref: '#/components/responses/RisetError'
+        '413':
+          $ref: '#/components/responses/RisetError'
+        '415':
+          $ref: '#/components/responses/RisetError'
+        '429':
+          $ref: '#/components/responses/RisetError'
+        '503':
+          $ref: '#/components/responses/RisetError'
+      x-scope: research
+  /integration/v1/research/{id}:
+    get:
+      tags:
+      - Riset
+      operationId: getResearchFile
+      summary: Status satu file
+      description: Hanya file yang dikirim dengan key yang sama. Polling 5–10 detik sudah cukup.
+      parameters:
+      - $ref: '#/components/parameters/RisetRequestId'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Status file.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RisetRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+        '400':
+          $ref: '#/components/responses/RisetError'
+        '401':
+          $ref: '#/components/responses/RisetError'
+        '403':
+          $ref: '#/components/responses/RisetError'
+        '404':
+          $ref: '#/components/responses/RisetError'
+        '405':
+          $ref: '#/components/responses/RisetError'
+        '429':
+          $ref: '#/components/responses/RisetError'
+        '503':
+          $ref: '#/components/responses/RisetError'
+      x-scope: research
+  /integration/v1/research/{id}/documents:
+    post:
+      tags:
+      - Riset
+      operationId: submitResearchDocument
+      summary: Lampirkan dokumen sumber ke file laporan
+      description: 'Body adalah isi PDF atau XLSX apa adanya (bukan JSON, bukan multipart), maksimal 20 MiB, `Content-Length`
+
+        wajib. Maksimal 3 dokumen per laporan dan 120 dokumen per key per jam. Dokumen diperiksa (isi sesuai jenis,
+
+        PDF tanpa JavaScript/peluncuran, XLSX tanpa makro, antivirus) sebelum ikut tampil di postingan riset, termasuk
+
+        postingan yang sudah terbit.
+
+        '
+      parameters:
+      - $ref: '#/components/parameters/RisetRequestId'
+      - name: id
+        in: path
+        required: true
+        description: Id file laporan dari `POST /integration/v1/research`.
+        schema:
+          type: string
+          format: uuid
+      - name: name
+        in: query
+        required: false
+        description: Nama yang tampil di aplikasi, maksimal 120 karakter tanpa garis miring. Bila kosong, dibuat dari emiten
+          dan periode.
+        schema:
+          type: string
+          maxLength: 120
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '202':
+          description: Dokumen baru masuk antrean pemeriksaan.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RisetRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentSubmission'
+        '200':
+          description: Dokumen yang sama sudah pernah dikirim untuk file ini (`resubmitted` true).
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RisetRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentSubmission'
+        '400':
+          $ref: '#/components/responses/RisetError'
+        '401':
+          $ref: '#/components/responses/RisetError'
+        '403':
+          $ref: '#/components/responses/RisetError'
+        '404':
+          $ref: '#/components/responses/RisetError'
+        '405':
+          $ref: '#/components/responses/RisetError'
+        '409':
+          $ref: '#/components/responses/RisetError'
+        '411':
+          $ref: '#/components/responses/RisetError'
+        '413':
+          $ref: '#/components/responses/RisetError'
+        '415':
+          $ref: '#/components/responses/RisetError'
+        '429':
+          $ref: '#/components/responses/RisetError'
+        '503':
+          $ref: '#/components/responses/RisetError'
+      x-scope: research
+components:
+  schemas:
+    NotifyMessage:
+      type: object
+      required:
+      - id
+      - title
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+          description: Unik per event; kunci idempotensi per key
+        cust_id:
+          type: string
+          description: Rekening. Jangan diisi bila `target` diisi
+        target:
+          oneOf:
+          - type: object
+            required:
+            - cust_id
+            properties:
+              cust_id:
+                type: string
+            additionalProperties: false
+          - type: object
+            required:
+            - olt_user_id
+            properties:
+              olt_user_id:
+                type:
+                - string
+                - integer
+            additionalProperties: false
+          - type: object
+            required:
+            - olt_user_ids
+            properties:
+              olt_user_ids:
+                type: array
+                minItems: 1
+                maxItems: 500
+                items:
+                  type:
+                  - string
+                  - integer
+            additionalProperties: false
+          - type: object
+            required:
+            - audience
+            properties:
+              audience:
+                const: all
+            additionalProperties: false
+          - type: object
+            required:
+            - audience
+            - stock
+            properties:
+              audience:
+                const: stock_watchers
+              stock:
+                type: string
+            additionalProperties: false
+        kind:
+          type: string
+          pattern: ^olt\.[a-z0-9_]+(\.[a-z0-9_]+)*$
+          maxLength: 40
+          description: Menentukan layar tujuan di aplikasi dan jenis preferensi notifikasi
+        title:
+          $ref: '#/components/schemas/LocalizedText'
+        body:
+          $ref: '#/components/schemas/LocalizedText'
+        data:
+          type: object
+          additionalProperties: true
+          description: Maks. 2 KB, nilai diteruskan ke app sebagai string
+        ttl_seconds:
+          type: integer
+          minimum: 60
+          maximum: 2419200
+        collapse_key:
+          type: string
+          minLength: 1
+          maxLength: 64
+        priority:
+          type: string
+          enum:
+          - high
+          - normal
+          default: high
+        channels:
+          type: array
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - push
+            - inbox
+        category:
+          type: string
+          enum:
+          - important
+          - info
+          - promo
+          default: info
+    GatewayError:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: string
+          examples:
+          - invalid_token
+          - rate_limited
+          - file_too_large
+          - scope_forbidden
+          - account_rejoin_cooldown
+        message:
+          type: string
+        retry_at:
+          type: string
+          format: date-time
+          description: 'Hanya pada account_rejoin_cooldown: kapan login boleh dicoba lagi'
+    NotifyResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required:
+            - index
+            - status
+            properties:
+              index:
+                type: integer
+              id:
+                type:
+                - string
+                - 'null'
+              status:
+                type: string
+                enum:
+                - queued
+                - no_recipient
+                - accepted
+                - duplicate
+                - invalid
+              devices:
+                type: integer
+              inbox:
+                type: integer
+              broadcast_id:
+                $ref: '#/components/schemas/Uuid'
+              error:
+                type: string
+                examples:
+                - invalid_target
+                - invalid_title
+                - scope_forbidden
+        queued:
+          type: integer
+        devices:
+          type: integer
+        no_recipient:
+          type: integer
+        duplicate:
+          type: integer
+        invalid:
+          type: integer
+        accepted:
+          type: integer
+        inbox:
+          type: integer
+    LocalizedText:
+      oneOf:
+      - type: string
+      - type: object
+        required:
+        - id
+        properties:
+          id:
+            type: string
+          en:
+            type: string
+    Uuid:
+      type: string
+      format: uuid
+    BotPost:
+      type: object
+      required:
+      - id
+      - body
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{1,100}$
+          description: Unik per key selamanya. Kirim ulang dengan id yang sama aman (status duplicate).
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: '`$KODE` menautkan ke stream saham. Maks. 3 link, 10 mention, 10 kode saham.'
+    BotPostResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              id:
+                type: string
+              status:
+                type: string
+                enum:
+                - published
+                - duplicate
+                - rejected
+                - invalid
+                - rate_limited
+              post_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+              moderation_status:
+                type:
+                - string
+                - 'null'
+                enum:
+                - visible
+                - held
+                - null
+              error:
+                type:
+                - string
+                - 'null'
+                description: Mis. content_blocked, too_many_links, invalid_id, invalid_body
+        published:
+          type: integer
+        duplicate:
+          type: integer
+        rejected:
+          type: integer
+        invalid:
+          type: integer
+        rate_limited:
+          type: integer
+    DailyPrice:
+      type: object
+      required:
+      - code
+      - date
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9]{1,11}$
+          description: Kode saham BEI
+        date:
+          type: string
+          format: date
+          description: Tanggal bursa (WIB). Bukan Sabtu/Minggu, tidak di masa depan, maks. 730 hari lalu
+        open:
+          type: number
+          exclusiveMinimum: 0
+        high:
+          type: number
+          exclusiveMinimum: 0
+        low:
+          type: number
+          exclusiveMinimum: 0
+        close:
+          type: number
+          exclusiveMinimum: 0
+          description: Wajib bila tidak suspended. low ≤ open, close ≤ high. Harga tidak disesuaikan
+        volume:
+          type: integer
+          minimum: 0
+        suspended:
+          type: boolean
+          default: false
+          description: Disuspensi hari itu; harga boleh kosong
+        special_board:
+          type: boolean
+          default: false
+          description: Berada di Papan Pemantauan Khusus; tidak bisa dijadikan ide baru
+    DailyPriceResult:
+      type: object
+      properties:
+        accepted:
+          type: integer
+        rejected:
+          type: integer
+        errors:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+                description: Mulai 0
+              code:
+                type:
+                - string
+                - 'null'
+              error:
+                type: string
+                enum:
+                - invalid_code
+                - invalid_date
+                - date_out_of_range
+                - weekend
+                - missing_price
+                - invalid_price
+                - invalid_volume
+                - duplicate
+        days:
+          type: array
+          items:
+            type: string
+            format: date
+        gaps:
+          type: integer
+          description: Lonjakan harga baru (≥ ambang, di atas batas auto rejection) untuk ditinjau moderator
+    Timestamp:
+      type: string
+      format: date-time
+    NullableTimestamp:
+      oneOf:
+      - $ref: '#/components/schemas/Timestamp'
+      - type: 'null'
+    Error:
+      type: object
+      required:
+      - error
+      - message
+      properties:
+        error:
+          type: string
+          examples:
+          - missing_key
+          - invalid_key
+          - scope_forbidden
+          - ip_not_allowed
+          - rate_limited
+          - unavailable
+        message:
+          type: string
+          description: Penjelasan berbahasa Indonesia
+    HealthStatus:
+      type: string
+      enum:
+      - ok
+      - warning
+      - critical
+      description: '`critical` bila ada pemeriksaan kritis yang gagal, `warning` bila ada yang gagal, selain itu `ok`'
+    HealthCheck:
+      type: object
+      required:
+      - key
+      - severity
+      - title
+      properties:
+        key:
+          type: string
+          description: Kunci stabil, mis. `service:rest`, `probe:realtime`, `disk:data`, `db:connections`, `backup:base`
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+        title:
+          type: string
+          description: Judul berbahasa Indonesia, sama dengan Hub
+        detail:
+          type:
+          - string
+          - 'null'
+        failing_since:
+          $ref: '#/components/schemas/Timestamp'
+    HealthAlert:
+      type: object
+      required:
+      - id
+      - key
+      - severity
+      - title
+      - opened_at
+      properties:
+        id:
+          type: integer
+        key:
+          type: string
+        severity:
+          type: string
+          enum:
+          - warning
+          - critical
+        title:
+          type: string
+        detail:
+          type:
+          - string
+          - 'null'
+        opened_at:
+          $ref: '#/components/schemas/Timestamp'
+        resolved_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        acknowledged_by:
+          type:
+          - string
+          - 'null'
+          description: Nama staf yang menandai sedang ditangani
+        acknowledged_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+    ServiceInstance:
+      type: object
+      properties:
+        instance:
+          type: string
+        version:
+          type:
+          - string
+          - 'null'
+        started_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        last_seen_at:
+          $ref: '#/components/schemas/Timestamp'
+        status:
+          type: string
+          examples:
+          - ok
+          - degraded
+          - error
+        error:
+          type:
+          - string
+          - 'null'
+        detail:
+          type: object
+          additionalProperties: true
+        live:
+          type: boolean
+          description: Heartbeat diterima dalam 90 detik terakhir
+    Probe:
+      type: object
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        ok:
+          type: boolean
+        status:
+          type:
+          - integer
+          - 'null'
+          description: Kode HTTP
+        latency_ms:
+          type:
+          - integer
+          - 'null'
+        error:
+          type:
+          - string
+          - 'null'
+        checked_at:
+          $ref: '#/components/schemas/Timestamp'
+        last_ok_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        stale:
+          type: boolean
+          description: Hasil lebih tua dari 90 detik
+    AlertChannelSummary:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        configured:
+          type: boolean
+        last:
+          type:
+          - object
+          - 'null'
+          properties:
+            kind:
+              type: string
+            status:
+              type: string
+            at:
+              $ref: '#/components/schemas/Timestamp'
+            error:
+              type:
+              - string
+              - 'null'
+    SystemHealth:
+      type: object
+      required:
+      - api_version
+      - status
+      - now
+      - checks
+      - alerts
+      additionalProperties: true
+      properties:
+        api_version:
+          type: integer
+          const: 1
+        status:
+          $ref: '#/components/schemas/HealthStatus'
+        now:
+          $ref: '#/components/schemas/Timestamp'
+        evaluated_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        checks:
+          type: array
+          description: Pemeriksaan yang sedang gagal, kritis lebih dulu. Kosong berarti semua sehat.
+          items:
+            $ref: '#/components/schemas/HealthCheck'
+        alerts:
+          type: object
+          properties:
+            open:
+              type: array
+              items:
+                $ref: '#/components/schemas/HealthAlert'
+            recent:
+              type: array
+              description: Selesai dalam 7 hari terakhir, maks. 30
+              items:
+                $ref: '#/components/schemas/HealthAlert'
+        services:
+          type: array
+          items:
+            type: object
+            properties:
+              service:
+                type: string
+              label:
+                type: string
+              instances:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceInstance'
+        probes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Probe'
+        disks:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              total_bytes:
+                type: integer
+              avail_bytes:
+                type: integer
+              used_ratio:
+                type:
+                - number
+                - 'null'
+                description: 0–1
+              checked_at:
+                $ref: '#/components/schemas/Timestamp'
+        database:
+          type: object
+          properties:
+            size_bytes:
+              type: integer
+            connections:
+              type: integer
+            max_connections:
+              type: integer
+            slots:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  type:
+                    type: string
+                  active:
+                    type: boolean
+                  wal_status:
+                    type:
+                    - string
+                    - 'null'
+                  retained_bytes:
+                    type:
+                    - number
+                    - 'null'
+        queues:
+          type: object
+          properties:
+            push:
+              type: object
+              properties:
+                queued:
+                  type: integer
+                oldest_at:
+                  $ref: '#/components/schemas/NullableTimestamp'
+            storage_cleanup:
+              type: object
+              properties:
+                pending:
+                  type: integer
+                failing:
+                  type: integer
+                oldest_at:
+                  $ref: '#/components/schemas/NullableTimestamp'
+            alerts:
+              type: object
+              properties:
+                pending:
+                  type: integer
+                failed_24h:
+                  type: integer
+        cron:
+          type: array
+          items:
+            type: object
+            properties:
+              job:
+                type: string
+              schedule:
+                type: string
+                description: Ekspresi cron dalam UTC
+              active:
+                type: boolean
+              last_status:
+                type:
+                - string
+                - 'null'
+                examples:
+                - succeeded
+                - failed
+                - running
+              last_start:
+                $ref: '#/components/schemas/NullableTimestamp'
+              last_message:
+                type:
+                - string
+                - 'null'
+        backup:
+          type: object
+          additionalProperties: true
+          description: Status backup tanpa lokasi penyimpanan
+          properties:
+            configured:
+              type: boolean
+            kind:
+              type:
+              - string
+              - 'null'
+              examples:
+              - s3
+              - local
+            live:
+              type: boolean
+            state:
+              type:
+              - object
+              - 'null'
+              additionalProperties: true
+            last_base:
+              type:
+              - object
+              - 'null'
+              additionalProperties: true
+            last_files:
+              type:
+              - object
+              - 'null'
+              additionalProperties: true
+            last_restore_test:
+              type:
+              - object
+              - 'null'
+              additionalProperties: true
+        channels:
+          type: object
+          properties:
+            telegram:
+              $ref: '#/components/schemas/AlertChannelSummary'
+            email:
+              $ref: '#/components/schemas/AlertChannelSummary'
+    NodeHost:
+      type: object
+      properties:
+        name:
+          type: string
+        cpus:
+          type: integer
+        memory_bytes:
+          type: integer
+        os:
+          type: string
+        docker_version:
+          type: string
+    NodeContainer:
+      type: object
+      properties:
+        service:
+          type: string
+          examples:
+          - rest
+          - realtime
+          - db
+        name:
+          type: string
+        replica:
+          type: integer
+          minimum: 1
+        host:
+          type: string
+        state:
+          type: string
+          examples:
+          - running
+          - exited
+          - restarting
+          - created
+          - paused
+          - dead
+        health:
+          type: string
+          description: '`healthy`, `unhealthy`, `starting`, atau kosong bila tanpa healthcheck'
+        started_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        finished_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        exit_code:
+          type: integer
+        restarts:
+          type: integer
+          description: Restart oleh Docker sejak container dibuat
+        image:
+          type: string
+        autoheal:
+          type: boolean
+          description: Healer boleh me-restart otomatis bila macet
+        cpu_percent:
+          type:
+          - number
+          - 'null'
+          description: 100 = satu core penuh (seperti docker stats); null pada laporan pertama setelah start
+        memory_bytes:
+          type:
+          - integer
+          - 'null'
+        memory_limit_bytes:
+          type:
+          - integer
+          - 'null'
+          description: Null bila tidak dibatasi
+    NodeReport:
+      type: object
+      additionalProperties: true
+      properties:
+        version:
+          type: string
+          description: Versi healer
+        project:
+          type: string
+        checked_at:
+          $ref: '#/components/schemas/Timestamp'
+        host:
+          $ref: '#/components/schemas/NodeHost'
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeContainer'
+        error:
+          type: string
+          description: Ada bila pembuatan laporan gagal
+        read_error:
+          type: string
+          description: Ada bila laporan tidak terbaca
+    SystemNodes:
+      type: object
+      required:
+      - api_version
+      - now
+      - stale
+      - report
+      additionalProperties: true
+      properties:
+        api_version:
+          type: integer
+          const: 1
+        now:
+          $ref: '#/components/schemas/Timestamp'
+        reported_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        stale:
+          type: boolean
+          description: Laporan lebih tua dari 45 detik (bawaan)
+        report:
+          $ref: '#/components/schemas/NodeReport'
+        probes:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              ok:
+                type: boolean
+              latency_ms:
+                type:
+                - integer
+                - 'null'
+              checked_at:
+                $ref: '#/components/schemas/Timestamp'
+              failing_since:
+                $ref: '#/components/schemas/NullableTimestamp'
+        restarts:
+          type: array
+          description: Restart otomatis oleh healer dalam 24 jam terakhir
+          items:
+            type: object
+            properties:
+              service:
+                type: string
+              count:
+                type: integer
+              last_at:
+                $ref: '#/components/schemas/Timestamp'
+        versions:
+          type: object
+          additionalProperties:
+            type: string
+          description: Versi terakhir yang dilaporkan tiap layanan
+    RisetError:
+      type: object
+      required:
+      - error
+      - message
+      properties:
+        error:
+          type: string
+          examples:
+          - not_zip
+        message:
+          type: string
+          examples:
+          - File bukan zip yang valid.
+    Submission:
+      allOf:
+      - $ref: '#/components/schemas/File'
+      - type: object
+        required:
+        - resubmitted
+        properties:
+          resubmitted:
+            type: boolean
+            description: true bila key yang sama sudah pernah mengirim file ini; `id` adalah kiriman pertama.
+    File:
+      type: object
+      required:
+      - api_version
+      - id
+      - status
+      - received_at
+      properties:
+        api_version:
+          type: integer
+          const: 1
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - queued
+          - processing
+          - done
+          - duplicate
+          - rejected
+        sha256:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9a-f]{64}$
+        size_bytes:
+          type:
+          - integer
+          - 'null'
+        received_at:
+          type: string
+          format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        retry_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Terisi saat `queued` setelah gagal sementara; waktu percobaan berikutnya.
+        error:
+          oneOf:
+          - type: 'null'
+          - type: object
+            required:
+            - code
+            properties:
+              code:
+                type: string
+                enum:
+                - not_zip
+                - no_instance
+                - zip_unsafe
+                - invalid_xbrl
+                - unknown_entity
+                - infected
+                - checksum_mismatch
+                - object_missing
+                - too_many_attempts
+                - invalid_report
+              detail:
+                type:
+                - string
+                - 'null'
+        report:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Report'
+        documents:
+          type: array
+          description: Dokumen sumber yang dilampirkan ke file ini, urut waktu terima.
+          items:
+            $ref: '#/components/schemas/Document'
+    DocumentSubmission:
+      allOf:
+      - $ref: '#/components/schemas/Document'
+      - type: object
+        required:
+        - resubmitted
+        properties:
+          resubmitted:
+            type: boolean
+            description: true bila dokumen yang sama sudah pernah dikirim untuk file ini; `id` adalah kiriman pertama.
+    Document:
+      type: object
+      required:
+      - id
+      - status
+      - mime
+      - size_bytes
+      - received_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - queued
+          - processing
+          - ready
+          - rejected
+          description: '`ready`: lolos pemeriksaan dan ikut tampil di postingan.'
+        name:
+          type:
+          - string
+          - 'null'
+          description: Nama yang tampil di aplikasi. `null` bila tidak diisi dan laporannya belum selesai diurai.
+        mime:
+          type: string
+          enum:
+          - application/pdf
+          - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+        size_bytes:
+          type: integer
+          maximum: 20971520
+        sha256:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9a-f]{64}$
+        received_at:
+          type: string
+          format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        error:
+          oneOf:
+          - type: 'null'
+          - type: object
+            required:
+            - code
+            properties:
+              code:
+                type: string
+                enum:
+                - invalid_document
+                - active_content
+                - macro_not_allowed
+                - infected
+                - checksum_mismatch
+                - object_missing
+                - file_too_large
+                - too_many_attempts
+              detail:
+                type:
+                - string
+                - 'null'
+    Report:
+      type: object
+      required:
+      - id
+      - kind
+      - entity_code
+      - entity_name
+      - period
+      - period_start
+      - period_end
+      - audit
+      - currency
+      - template
+      - superseded
+      - warnings
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          examples:
+          - financial_report
+        entity_code:
+          type: string
+          examples:
+          - BBCA
+        entity_name:
+          type: string
+        period:
+          type: string
+          enum:
+          - Q1
+          - Q2
+          - Q3
+          - FY
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        audit:
+          type: string
+          enum:
+          - audited
+          - unaudited
+          - unknown
+        currency:
+          type: string
+          description: Kode ISO 4217; `XXX` bila tidak dikenali
+        template:
+          type: string
+          enum:
+          - bank
+          - general
+          - basic
+        superseded:
+          type: boolean
+          description: true bila sudah digantikan revisi untuk periode yang sama
+        warnings:
+          type: array
+          items:
+            type: string
+            enum:
+            - restated
+            - revision
+            - template_basic
+            - missing_lines
+            - no_official_account
+            - post_rejected
+        post:
+          oneOf:
+          - type: 'null'
+          - type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              status:
+                type: string
+                enum:
+                - draft
+                - pending
+                - scheduled
+                - published
+                - rejected
+                - cancelled
+                - failed
+              post_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+                description: Id postingan di Stream setelah terbit
+              published_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+  responses:
+    GatewayError:
+      description: 'Error dari gateway integrasi, body `{"error": "<kode>", "message": "<penjelasan>"}`.
+
+
+        | HTTP | `error` |
+
+        |---|---|
+
+        | 400 | `invalid_json`, `invalid_batch` |
+
+        | 401 | `missing_key`, `invalid_key` |
+
+        | 403 | `scope_forbidden`, `ip_not_allowed` |
+
+        | 404 | `not_found` |
+
+        | 405 | `method_not_allowed` |
+
+        | 409 | `official_inactive` |
+
+        | 413 | `body_too_large` |
+
+        | 429 | `rate_limited`, `too_many_auth_failures` |
+
+        | 503 | `unavailable`, `busy` |
+
+        '
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Ada pada 429, 503, dan 403 account_rejoin_cooldown
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GatewayError'
+    Error:
+      description: '| HTTP | `error` |
+
+        |---|---|
+
+        | 401 | `missing_key`, `invalid_key` |
+
+        | 403 | `scope_forbidden`, `ip_not_allowed` |
+
+        | 404 | `not_found` |
+
+        | 405 | `method_not_allowed` (header `Allow: GET`) |
+
+        | 429 | `rate_limited`, `too_many_auth_failures` |
+
+        | 503 | `unavailable`, `busy` |
+
+        '
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RisetError:
+      description: '| HTTP | `error` |
+
+        |---|---|
+
+        | 400 | `not_zip`, `no_instance`, `zip_unsafe`, `empty_body`, `invalid_id`, `invalid_document`, `invalid_document_name`,
+        `incomplete_body`, `invalid_sha256` |
+
+        | 401 | `missing_key`, `invalid_key` |
+
+        | 403 | `scope_forbidden`, `ip_not_allowed` |
+
+        | 404 | `not_found`, `file_not_found` |
+
+        | 405 | `method_not_allowed` (header `Allow`) |
+
+        | 409 | `file_rejected`, `too_many_documents` |
+
+        | 411 | `length_required` |
+
+        | 413 | `body_too_large` |
+
+        | 415 | `unsupported_media_type`, `unsupported_document_type` |
+
+        | 429 | `rate_limited`, `too_many_auth_failures` |
+
+        | 503 | `busy`, `unavailable` |
+
+        '
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RisetRetryAfter'
+        X-Request-Id:
+          $ref: '#/components/headers/RisetRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RisetError'
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      description: Opsional, untuk melacak request di log server
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9._-]{1,64}$
+    RisetRequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: Id request dari klien (`[A-Za-z0-9._-]{1,64}`), dikembalikan apa adanya. Bila tidak ada, server membuatnya.
+      schema:
+        type: string
+        maxLength: 64
+  headers:
+    NoStore:
+      schema:
+        type: string
+        const: no-store
+    RequestId:
+      description: Sama dengan yang dikirim, atau dibuat server
+      schema:
+        type: string
+    RetryAfter:
+      description: Detik sebelum boleh mencoba lagi
+      schema:
+        type: integer
+    RisetRequestId:
+      description: Id request untuk dicocokkan dengan log server.
+      schema:
+        type: string
+    RisetRetryAfter:
+      description: Detik sebelum mencoba lagi (pada 429 dan 503).
+      schema:
+        type: integer
+  securitySchemes:
+    integrationKey:
+      type: http
+      scheme: bearer
+      description: API key integrasi `oik_…` dari Hub (Pengaturan → API Integrasi) dengan izin sesuai `x-scope` endpoint.
+        Rahasiakan di backend.

@@ -73,12 +73,14 @@ type PostgREST struct {
 	now     func() time.Time
 }
 
-func NewPostgREST(baseURL string, jwtSecret []byte, issuer string, timeout time.Duration) *PostgREST {
+func NewPostgREST(baseURL string, jwtSecret []byte, issuer string, timeout time.Duration, connections int) *PostgREST {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConnsPerHost = max(connections, 2)
 	return &PostgREST{
 		baseURL: baseURL,
 		secret:  jwtSecret,
 		issuer:  issuer,
-		http:    &http.Client{Timeout: timeout},
+		http:    &http.Client{Timeout: timeout, Transport: transport},
 		now:     time.Now,
 	}
 }

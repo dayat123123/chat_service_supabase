@@ -56,8 +56,10 @@ type Worker struct {
 	backoffMin   time.Duration
 	backoffMax   time.Duration
 	reportDelays []time.Duration
+	idleMax      time.Duration
 	kick         chan struct{}
 	wake         chan struct{}
+	busy         chan struct{}
 
 	mu          sync.Mutex
 	revision    int64
@@ -84,8 +86,10 @@ func New(opts Options) *Worker {
 		backoffMin:   time.Second,
 		backoffMax:   30 * time.Second,
 		reportDelays: []time.Duration{250 * time.Millisecond, 500 * time.Millisecond, time.Second},
+		idleMax:      15 * time.Second,
 		kick:         make(chan struct{}, 1),
 		wake:         make(chan struct{}, 1),
+		busy:         make(chan struct{}, 1),
 		revision:     push.UnknownRevision,
 		pushes:       map[push.Outcome]uint64{},
 	}
@@ -284,6 +288,9 @@ func (w *Worker) heartbeat(ctx context.Context) error {
 	w.mu.Lock()
 	w.queued = queued
 	w.mu.Unlock()
+	if queued > 0 {
+		notify(w.busy)
+	}
 	return nil
 }
 
@@ -295,7 +302,7 @@ func (w *Worker) errorLocked() string {
 }
 
 func (w *Worker) loop(ctx, work context.Context) {
-	var backoff time.Duration
+	var backoff, quiet time.Duration
 	for ctx.Err() == nil {
 		if wait := w.blocked(); wait > 0 {
 			w.idle(ctx, wait)
@@ -310,10 +317,16 @@ func (w *Worker) loop(ctx, work context.Context) {
 			}
 			w.idle(ctx, backoff)
 		case claimed >= w.opts.BatchSize:
-			backoff = 0
+			backoff, quiet = 0, 0
+		case claimed > 0:
+			backoff, quiet = 0, 0
+			w.idle(ctx, w.opts.PollInterval)
 		default:
 			backoff = 0
-			w.idle(ctx, w.opts.PollInterval)
+			quiet = grow(quiet, w.opts.PollInterval, max(w.idleMax, w.opts.PollInterval))
+			if w.await(ctx, quiet) {
+				quiet = 0
+			}
 		}
 	}
 }
@@ -335,6 +348,20 @@ func (w *Worker) idle(ctx context.Context, wait time.Duration) {
 	case <-timer.C:
 	case <-w.wake:
 	}
+}
+
+func (w *Worker) await(ctx context.Context, wait time.Duration) bool {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+	case <-timer.C:
+	case <-w.wake:
+		return true
+	case <-w.busy:
+		return true
+	}
+	return false
 }
 
 func (w *Worker) cycle(ctx, work context.Context) (int, error) {

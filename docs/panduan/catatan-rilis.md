@@ -6,6 +6,22 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 29 November 2026
 
+### Tuning performa dan spesifikasi API integrasi (migrasi `0219`, 11 layanan, Hub)
+
+- **Database (`0219`)**: index baru untuk pola yang sebelumnya memindai seluruh tabel: penggabungan notifikasi like dan follow, tandai baca per room, daftar aktor notifikasi, halaman pengikut untuk notifikasi postingan baru, batas pembuatan room, komentar teratas di feed, sapuan tiket selesai, promosi akun baru, dan pembersihan metrik kesehatan. Trigger postingan tidak lagi menjalankan validasi isi saat yang berubah hanya jumlah like atau komentar. Membuka DM yang sudah ada tidak lagi mencoba membuat room baru, sehingga tidak lagi bisa terkena batas pembuatan room.
+- **Layanan**:
+  - Koneksi HTTP dipakai ulang di semua layanan yang memanggil database atau storage secara paralel.
+  - `share-link` tidak lagi tertahan saat database lambat, dan permintaan bersamaan untuk tautan yang sama hanya memanggil database sekali.
+  - `notifier` memperlambat polling saat antrean kosong (sampai 15 detik), dan `CREDENTIALS_RELOAD` bawaan menjadi 30 detik.
+  - `link-preview` melaporkan hasil secara berkelompok.
+  - `nasabah-gateway` tidak lagi menahan permintaan saat memperbarui sesi csAdmin.
+  - `auth-bridge` menggabungkan login bersamaan dengan token yang sama.
+  - `media` dan `classifier` tidak lagi menyalin ulang buffer unggahan.
+  - Versi baru: auth-bridge 0.7.1, notifier 0.2.1, janitor 0.2.1, classifier 0.1.3, media 0.3.1, integration 0.4.1, research 0.3.2, link-preview 0.2.1, share-link 0.1.8, healer 0.2.1, nasabah-gateway 0.1.3.
+- **Hub**: daftar tiket tidak lagi dimuat ulang di semua agen untuk setiap pesan nasabah, polling dikurangi saat realtime tersambung, halaman Pengaturan memuat bagian yang dibuka saja, dan tabel kata terlarang tetap ringan walau berisi ribuan kata.
+- **Spesifikasi API integrasi**: semua endpoint `/integration/v1` dalam satu file OpenAPI `docs/api/integrasi.openapi.yaml` (dibuat ulang dengan `python scripts/integration-api.py`), dan ringkasannya tampil di Hub **Pengaturan → API Integrasi → Dokumentasi API**: endpoint, izin, contoh body, contoh respons, dan kode error.
+- **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`). Migrasi `0219` membuat index di tabel notifikasi, yang bisa memakan beberapa detik sampai menit pada data besar; jalankan di luar jam ramai.
+
 ### Jejak ide (migrasi `0218`, `integration` 0.4.0, Hub)
 
 - **Jejak ide**: nasabah bisa menambah kartu ide di postingan (saham, bullish/bearish, target dan harga batas opsional, jangka 5/20/60 hari bursa). Server menilai hasilnya dari harga harian: tercapai, menyentuh batas, jangka berakhir, ditutup penulis, atau tidak dinilai. Yang ditampilkan hanya hasil per ide, tanpa skor akurasi atau peringkat. Pengguna lain bisa **mengikuti** ide dan mendapat notifikasi saat ide selesai.

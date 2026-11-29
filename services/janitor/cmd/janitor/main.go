@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	version     = "0.2.0"
+	version     = "0.2.1"
 	pingTimeout = 5 * time.Second
 )
 
@@ -45,7 +45,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 	defer stop()
 
 	queue := store.NewPostgREST(cfg.PostgRESTURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout)
-	objects := storage.New(cfg.StorageURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout)
+	objects := storage.New(cfg.StorageURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.RequestTimeout, 2*cfg.Concurrency)
 	c := cleaner.New(cleaner.Options{
 		Store:           queue,
 		Storage:         objects,

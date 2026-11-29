@@ -18,6 +18,8 @@ import (
 	"olt-social/nasabah-gateway/internal/routes"
 )
 
+const csAdminIdleConns = 32
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck())
@@ -39,7 +41,9 @@ func run(cfg config.Config, log *slog.Logger) error {
 	defer stop()
 
 	store := access.NewPostgREST(cfg.PostgRESTURL, cfg.JWTSecret, cfg.JWTIssuer)
-	client := &http.Client{Timeout: cfg.CSAdminTimeout}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConnsPerHost = csAdminIdleConns
+	client := &http.Client{Timeout: cfg.CSAdminTimeout, Transport: transport}
 	upstream := csadmin.NewProvider(csadmin.ProviderOptions{
 		Source: store,
 		Key:    cfg.CSAdminSigningKey,

@@ -47,7 +47,7 @@ func TestLoadUsesDefaults(t *testing.T) {
 		PollInterval:      time.Second,
 		HeartbeatInterval: 30 * time.Second,
 		SendTimeout:       10 * time.Second,
-		CredentialsReload: 5 * time.Second,
+		CredentialsReload: 30 * time.Second,
 		ShutdownTimeout:   20 * time.Second,
 	}
 	if !reflect.DeepEqual(cfg, want) {

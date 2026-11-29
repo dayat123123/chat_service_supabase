@@ -72,23 +72,34 @@ type Service struct {
 	store    ProfileStore
 	cache    Cache
 	ttl      time.Duration
+	flights  group[[32]byte, Identity]
 }
 
 func NewService(verifier olt.Verifier, store ProfileStore, cache Cache, ttl time.Duration) *Service {
 	return &Service{verifier: verifier, store: store, cache: cache, ttl: ttl}
 }
 
-func (s *Service) Resolve(ctx context.Context, oltToken string) (id Identity, cached bool, err error) {
+func (s *Service) Resolve(ctx context.Context, oltToken string) (Identity, bool, error) {
 	key := sha256.Sum256([]byte(oltToken))
 	if s.enabled() {
 		if hit, ok := s.cache.Get(ctx, key); ok {
 			return hit, true, nil
 		}
 	}
+	id, shared, err := s.flights.do(ctx, key, func(ctx context.Context) (Identity, error) {
+		return s.resolve(ctx, key, oltToken)
+	})
+	if !shared {
+		return id, false, err
+	}
+	id = Identity{Profile: id.Profile}
+	return id, err == nil, err
+}
 
+func (s *Service) resolve(ctx context.Context, key [32]byte, oltToken string) (Identity, error) {
 	user, err := s.verifier.Verify(ctx, oltToken)
 	if err != nil {
-		return Identity{}, false, err
+		return Identity{}, err
 	}
 
 	profile, err := s.store.UpsertProfile(ctx, ProfileInput{
@@ -99,23 +110,23 @@ func (s *Service) Resolve(ctx context.Context, oltToken string) (id Identity, ca
 		Email:       user.Email,
 	})
 	if err != nil {
-		return Identity{}, false, fmt.Errorf("upsert profile: %w", err)
+		return Identity{}, fmt.Errorf("upsert profile: %w", err)
 	}
 	if profile.RejoinAt != nil {
 		if profile.Banned {
-			return Identity{Profile: profile}, false, ErrBanned
+			return Identity{Profile: profile}, ErrBanned
 		}
-		return Identity{Profile: profile}, false, &RejoinCooldownError{Until: *profile.RejoinAt}
+		return Identity{Profile: profile}, &RejoinCooldownError{Until: *profile.RejoinAt}
 	}
-	id = Identity{Profile: profile, Accounts: s.linkAccounts(ctx, profile.ID, user.Accounts)}
+	id := Identity{Profile: profile, Accounts: s.linkAccounts(ctx, profile.ID, user.Accounts)}
 	if profile.Banned {
-		return id, false, ErrBanned
+		return id, ErrBanned
 	}
 
 	if s.enabled() && id.Accounts.Err == nil {
 		s.cache.Set(ctx, key, Identity{Profile: id.Profile}, s.ttl)
 	}
-	return id, false, nil
+	return id, nil
 }
 
 func (s *Service) enabled() bool { return s.cache != nil && s.ttl > 0 }

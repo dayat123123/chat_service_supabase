@@ -18,7 +18,7 @@ import (
 	"olt-social/healer/internal/state"
 )
 
-const version = "0.2.0"
+const version = "0.2.1"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {

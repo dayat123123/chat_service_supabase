@@ -8,6 +8,7 @@ Panduan untuk tim OLT yang mengirim harga penutupan harian semua saham ke Rendez
 | Autentikasi | `Authorization: Bearer oik_…` (API key dengan izin **Kirim harga harian**, `market_data`) |
 | Isi | JSON `{"prices": [ … ]}`, 1–1.000 baris per request |
 | Kapan | Setiap hari bursa setelah penutupan, misalnya pukul 16.30–17.00 WIB. Satu kali riwayat 1 tahun ke belakang di awal |
+| Kontrak mesin | [integrasi.openapi.yaml](../api/integrasi.openapi.yaml), tag **Harga harian** |
 | Tersedia sejak | Server migrasi `0218`, layanan `integration` 0.4.0 |
 
 ## 1. Mulai cepat

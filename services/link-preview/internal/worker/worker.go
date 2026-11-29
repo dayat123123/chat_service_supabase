@@ -36,6 +36,7 @@ const (
 	degradedAfter = 3
 	scoreCacheMax = 2048
 	cacheTimeout  = 5 * time.Second
+	reportBatch   = 16
 )
 
 type Store interface {
@@ -92,6 +93,7 @@ type Worker struct {
 	backoffMin   time.Duration
 	backoffMax   time.Duration
 	reportDelays []time.Duration
+	reportWindow time.Duration
 
 	mu                sync.Mutex
 	results           map[string]uint64
@@ -125,6 +127,7 @@ func New(opts Options) *Worker {
 		backoffMin:   time.Second,
 		backoffMax:   time.Minute,
 		reportDelays: []time.Duration{250 * time.Millisecond, 500 * time.Millisecond, time.Second},
+		reportWindow: 500 * time.Millisecond,
 		results:      map[string]uint64{},
 		images:       map[string]uint64{},
 		blocked:      map[string]uint64{},
@@ -252,6 +255,9 @@ func (w *Worker) round(ctx, work context.Context) (bool, error) {
 	starting, stopStarting := context.WithDeadline(ctx, claimedAt.Add(w.opts.Lease-budget))
 	defer stopStarting()
 	slots := make(chan struct{}, w.opts.Concurrency)
+	outcomes := make(chan store.Result, len(entries))
+	reported := make(chan struct{})
+	go w.batchReports(ctx, outcomes, reported)
 	var (
 		wg       sync.WaitGroup
 		mu       sync.Mutex
@@ -275,15 +281,19 @@ func (w *Worker) round(ctx, work context.Context) (bool, error) {
 			mu.Lock()
 			counts[result.Status]++
 			mu.Unlock()
-			w.report(ctx, []store.Result{result})
+			outcomes <- result
 		}()
 	}
 	wg.Wait()
 	if len(released) > 0 {
 		w.count(store.Result{Status: store.StatusRelease}, 0, len(released))
 		counts[store.StatusRelease] += len(released)
-		w.report(ctx, released)
+		for _, result := range released {
+			outcomes <- result
+		}
 	}
+	close(outcomes)
+	<-reported
 	w.log.Info("Link preview round finished", "links", len(entries), "ok", counts[store.StatusOK],
 		"empty", counts[store.StatusEmpty], "blocked", counts[store.StatusBlocked], "failed", counts[store.StatusFailed],
 		"retry", counts[store.StatusRetry], "released", counts[store.StatusRelease],
@@ -518,6 +528,43 @@ func (w *Worker) count(result store.Result, took time.Duration, n int) {
 	if took > 0 {
 		w.fetchSeconds += took.Seconds()
 		w.fetches += uint64(n)
+	}
+}
+
+func (w *Worker) batchReports(ctx context.Context, outcomes <-chan store.Result, done chan<- struct{}) {
+	defer close(done)
+	var (
+		pending []store.Result
+		timer   *time.Timer
+		expired <-chan time.Time
+	)
+	flush := func() {
+		if timer != nil {
+			timer.Stop()
+			timer, expired = nil, nil
+		}
+		if len(pending) > 0 {
+			w.report(ctx, pending)
+			pending = nil
+		}
+	}
+	for {
+		select {
+		case result, ok := <-outcomes:
+			if !ok {
+				flush()
+				return
+			}
+			pending = append(pending, result)
+			if len(pending) >= reportBatch {
+				flush()
+			} else if timer == nil {
+				timer = time.NewTimer(w.reportWindow)
+				expired = timer.C
+			}
+		case <-expired:
+			flush()
+		}
 	}
 }
 

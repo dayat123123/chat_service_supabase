@@ -23,7 +23,7 @@ func TestUploadPostsToLinkPreviewBucket(t *testing.T) {
 		_, _ = w.Write([]byte(`{"Key":"link-previews/x"}`))
 	}))
 	defer srv.Close()
-	c := New(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 5*time.Second)
+	c := New(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 5*time.Second, 4)
 	if err := c.Upload(context.Background(), "abc/0123456789abcdef/preview.png", "image/png", []byte("png")); err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestUploadReportsStorageErrors(t *testing.T) {
 		_, _ = w.Write([]byte(`{"statusCode":"413","error":"Payload too large","message":"The object exceeded the maximum allowed size"}`))
 	}))
 	defer srv.Close()
-	c := New(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 5*time.Second)
+	c := New(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", 5*time.Second, 4)
 	err := c.Upload(context.Background(), "a/b/preview.jpg", "image/jpeg", []byte("x"))
 	if err == nil || !strings.Contains(err.Error(), "status 400: Payload too large") {
 		t.Fatalf("err = %v", err)
@@ -54,7 +54,15 @@ func TestPing(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	if err := New(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", time.Second).Ping(context.Background()); err != nil {
+	if err := New(srv.URL, []byte(strings.Repeat("s", 40)), "supabase", time.Second, 4).Ping(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestClientKeepsAnIdleConnectionPerWorker(t *testing.T) {
+	c := New("http://storage", []byte(strings.Repeat("s", 40)), "supabase", time.Second, 6)
+	transport, ok := c.http.Transport.(*http.Transport)
+	if !ok || transport.MaxIdleConnsPerHost != 6 {
+		t.Fatalf("transport = %#v", c.http.Transport)
 	}
 }

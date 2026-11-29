@@ -28,7 +28,7 @@ import (
 
 const (
 	service = "media"
-	version = "0.3.0"
+	version = "0.3.1"
 )
 
 func main() {
@@ -53,7 +53,7 @@ func run(cfg config.Config, log *slog.Logger, startedAt time.Time) error {
 	defer stop()
 
 	var beats *heartbeat.Loop
-	db := store.NewPostgREST(cfg.PostgRESTURL, cfg.JWTSecret, cfg.JWTIssuer)
+	db := store.NewPostgREST(cfg.PostgRESTURL, cfg.JWTSecret, cfg.JWTIssuer, cfg.MaxConcurrent+cfg.VideoConcurrent+2)
 	policy := moderation.NewPolicy(db, log, cfg.ModerationRefresh, func() { beats.Kick() })
 	rules := attachments.NewLoader(db, log, cfg.AttachmentRefresh, func() { beats.Kick() })
 	uploads := server.New(server.Options{

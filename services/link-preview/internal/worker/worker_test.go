@@ -441,7 +441,7 @@ func (s *fakeStore) reported() map[string]string {
 	return out
 }
 
-func TestRunClaimsProcessesAndReportsEachLink(t *testing.T) {
+func TestRunClaimsProcessesAndReportsEveryLinkOnce(t *testing.T) {
 	e := newEnv(t, site(t, pngWithText(t, 64, 64, "x")))
 	fs := &fakeStore{batches: [][]store.Entry{{
 		{URLHash: "a", URL: e.base + "/artikel?img=/img.png"},
@@ -465,10 +465,12 @@ func TestRunClaimsProcessesAndReportsEachLink(t *testing.T) {
 	if got["a"] != store.StatusOK || got["b"] != store.StatusBlocked || got["c"] != store.StatusFailed {
 		t.Fatalf("reported = %v", got)
 	}
+	total := 0
 	for _, batch := range fs.reports {
-		if len(batch) != 1 {
-			t.Fatalf("each processed link is reported on its own: %v", fs.reports)
-		}
+		total += len(batch)
+	}
+	if total != 3 {
+		t.Fatalf("each processed link is reported exactly once: %v", fs.reports)
 	}
 }
 

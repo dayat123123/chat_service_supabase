@@ -14,14 +14,14 @@ Antrean, backoff per pesan, batas percobaan, penghapusan perangkat yang tokennya
 | `JWT_ISSUER` | `supabase` | |
 | `POSTGREST_URL` | `http://rest:3000` | |
 | `INSTANCE_ID` | hostname | Nama instance di heartbeat dan kunci claim (maks. 100 karakter) |
-| `CREDENTIALS_RELOAD` | `5s` | Interval cek revisi kunci Firebase di database (1s–10m) |
+| `CREDENTIALS_RELOAD` | `30s` | Interval cek revisi kunci Firebase di database (1s–10m). Cek ini murah karena database hanya menjawab `unchanged` bila revisi sama |
 | `OAUTH_TOKEN_URL` | `https://oauth2.googleapis.com/token` | Endpoint token Google. `token_uri` di file kunci diabaikan |
 | `FCM_BASE_URL` | `https://fcm.googleapis.com` | |
 | `ANDROID_CHANNEL_ID` | kosong | `android.notification.channel_id`. Kosong = tidak dikirim |
 | `BATCH_SIZE` | `100` | Jumlah pesan per claim (1–500) |
 | `CONCURRENCY` | `20` | Jumlah pengiriman paralel ke FCM (1–200) |
 | `LEASE` | `60s` | Lama baris dikunci per claim (10s–10m, minimal `SEND_TIMEOUT` + 5s) |
-| `POLL_INTERVAL` | `1s` | Jeda claim saat antrean tidak penuh (100ms–30s). Batch penuh langsung di-claim lagi |
+| `POLL_INTERVAL` | `1s` | Jeda claim saat antrean tidak penuh (100ms–30s). Batch penuh langsung di-claim lagi. Bila claim kosong, jeda berlipat dua tiap kali sampai maks. 15 detik (atau `POLL_INTERVAL` bila lebih besar), lalu kembali ke `POLL_INTERVAL` setelah ada pesan yang di-claim atau heartbeat melaporkan antrean tidak kosong |
 | `HEARTBEAT_INTERVAL` | `30s` | 5s–60s. Web CS menganggap notifier offline setelah 90 detik tanpa heartbeat |
 | `SEND_TIMEOUT` | `10s` | Batas waktu per request ke FCM dan endpoint token Google (1s–60s) |
 | `SHUTDOWN_TIMEOUT` | `20s` | Waktu menyelesaikan batch yang sedang jalan saat SIGTERM (1s–5m) |

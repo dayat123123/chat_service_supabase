@@ -20,8 +20,10 @@ import (
 )
 
 const (
-	maxResponse = 1 << 20
-	maxError    = 500
+	maxResponse      = 1 << 20
+	maxError         = 500
+	maxDrain         = 4 << 10
+	idleConnsPerHost = 32
 )
 
 var (
@@ -121,13 +123,16 @@ type Client struct {
 }
 
 func New(restURL, storageURL string, jwtSecret []byte, issuer string, timeout time.Duration) *Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConnsPerHost = idleConnsPerHost
 	return &Client{
 		restURL:    restURL,
 		storageURL: storageURL,
 		secret:     jwtSecret,
 		issuer:     issuer,
 		http: &http.Client{
-			Timeout: timeout,
+			Timeout:   timeout,
+			Transport: transport,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
@@ -224,15 +229,19 @@ func (c *Client) image(ctx context.Context, target string, auth bool, limit int6
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest:
+		drain(resp.Body)
 		return Blob{}, ErrNotFound
 	case resp.StatusCode >= 300:
+		drain(resp.Body)
 		return Blob{}, fmt.Errorf("%w: storage status %d", ErrUnavailable, resp.StatusCode)
 	}
 	contentType := strings.TrimSpace(strings.Split(resp.Header.Get("Content-Type"), ";")[0])
 	if !imageType(contentType) {
+		drain(resp.Body)
 		return Blob{}, ErrNotFound
 	}
 	if resp.ContentLength > limit {
+		drain(resp.Body)
 		return Blob{}, ErrTooLarge
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
@@ -240,9 +249,14 @@ func (c *Client) image(ctx context.Context, target string, auth bool, limit int6
 		return Blob{}, fmt.Errorf("%w: storage read: %v", ErrUnavailable, err)
 	}
 	if int64(len(data)) > limit {
+		drain(resp.Body)
 		return Blob{}, ErrTooLarge
 	}
 	return Blob{Data: data, ContentType: contentType, ETag: resp.Header.Get("ETag")}, nil
+}
+
+func drain(body io.Reader) {
+	_, _ = io.CopyN(io.Discard, body, maxDrain)
 }
 
 func imageType(contentType string) bool {

@@ -33,12 +33,14 @@ type Client struct {
 	now     func() time.Time
 }
 
-func New(baseURL string, jwtSecret []byte, issuer string, timeout time.Duration) *Client {
+func New(baseURL string, jwtSecret []byte, issuer string, timeout time.Duration, connections int) *Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConnsPerHost = max(connections, 2)
 	return &Client{
 		baseURL: baseURL,
 		secret:  jwtSecret,
 		issuer:  issuer,
-		http:    &http.Client{Timeout: timeout},
+		http:    &http.Client{Timeout: timeout, Transport: transport},
 		now:     time.Now,
 	}
 }
