@@ -222,7 +222,7 @@ def build():
             paths[path] = copy.deepcopy(item)
     needed = set()
     refs(paths, needed)
-    for section, name in closure(main, needed):
+    for section, name in sorted(closure(main, needed)):
         merge_component(components, section, name, copy.deepcopy(main['components'][section][name]), 'openapi.yaml')
 
     paths['/integration/v1/bot/posts'] = BOT_PATH
