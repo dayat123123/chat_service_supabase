@@ -28,6 +28,7 @@ const (
 	lanKey    = "oik_LanOnlyKey00000000000000000000000000000000"
 	wideKey   = "oik_BroadcastKey000000000000000000000000000000"
 	healthKey = "oik_HealthReadKey00000000000000000000000000000"
+	marketKey = "oik_MarketDataKey00000000000000000000000000000"
 )
 
 type fakeKeys struct {
@@ -46,6 +47,7 @@ func newFakeKeys() *fakeKeys {
 		hash(lanKey):    {ID: "k-lan", Prefix: "LanOnlyK", Scopes: []string{keys.ScopeNotify}, RateLimit: 100},
 		hash(wideKey):   {ID: "k-wide", Prefix: "Broadcas", Scopes: []string{keys.ScopeNotify, keys.ScopeNotifyBroadcast}, RateLimit: 100},
 		hash(healthKey): {ID: "k-health", Prefix: "HealthRe", Scopes: []string{keys.ScopeHealthRead}, RateLimit: 2},
+		hash(marketKey): {ID: "k-market", Prefix: "MarketDa", Scopes: []string{keys.ScopeMarketData}, RateLimit: 100},
 	}}
 }
 
@@ -104,6 +106,10 @@ func (f *fakeStore) Notify(_ context.Context, keyID string, items json.RawMessag
 
 func (f *fakeStore) BotPosts(_ context.Context, keyID string, items json.RawMessage, ip string) (json.RawMessage, error) {
 	return f.do("bot_posts", keyID, items, ip)
+}
+
+func (f *fakeStore) MarketPrices(_ context.Context, keyID string, items json.RawMessage, ip string) (json.RawMessage, error) {
+	return f.do("market_prices", keyID, items, ip)
 }
 
 func (f *fakeStore) SystemHealth(_ context.Context, keyID, ip string) (json.RawMessage, error) {

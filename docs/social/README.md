@@ -140,6 +140,30 @@ Hanya staf (lewat `cs_api.community_save_post`) yang bisa melampirkannya. Server
 - `post_quotes(p_post_id, p_cursor = null, p_limit = 20)` → `setof feed_post`, kutipan terbaru dulu (keyset `cursor`, `p_limit` 1–50). Visibilitas mengikuti RLS feed.
 - Notifikasi baru `quote` untuk penulis post asli: payload `{post_id, quote_post_id, snippet}`, digabung per post (`group_key` `quotes:post:<id>`) selama belum dibaca. Jenis `quote` ikut di preferensi notifikasi (`notification_pref_types`).
 
+### Jejak ide (`0218`)
+
+Pengguna mencatat pandangannya atas satu saham di postingan, lalu server menilai hasilnya dari harga harian yang dikirim OLT. Yang ditampilkan hanya hasil per ide (tidak ada skor akurasi atau peringkat), dengan label "Catatan pengguna, bukan rekomendasi investasi" di kartu ide.
+
+- `idea_config()` → `{enabled, horizons, max_open, entry_cutoff, open_count, can_create}`. Tampilkan pembuat ide hanya bila `can_create` true (fitur aktif dan bukan akun baru).
+- `create_post(..., p_idea jsonb = null)`: `{"stock_code": "BBCA", "direction": "bullish"|"bearish", "horizon_days": 5|20|60 (sesuai horizons), "target_price": 10500|null, "stop_price": 9000|null}`. Aturan:
+  - Hanya saham, bukan indeks (`400 idea_index_not_allowed`), dan `$KODE` wajib disebut di isi postingan (`400 idea_stock_not_mentioned`). Tidak bisa digabung polling (`400 invalid_idea`).
+  - Target dan harga batas bilangan bulat sesuai **fraksi harga BEI** (<200: 1, 200–<500: 2, 500–<2.000: 5, 2.000–<5.000: 10, ≥5.000: 25; `400 invalid_idea_price`). Batas di sisi berlawanan dengan target. Bila harga terakhir sudah ada, target bullish harus di atas harga terakhir (maks. 4×) dan bearish di bawahnya (min. 1/10) (`400 invalid_idea_levels`).
+  - Error lain: `403 ideas_disabled`, `403 idea_new_account`, `403 idea_stock_excluded`, `403 idea_special_board` (Papan Pemantauan Khusus), `404 idea_unknown_stock` (tidak ada harga 30 hari terakhir), `429 idea_limit` (ide aktif per orang), rate limit `post_idea` 10 per hari.
+  - Sentimen postingan otomatis mengikuti arah ide dan tidak bisa diubah. Ide tidak bisa diedit setelah terbit.
+- `feed_post.idea` (`jsonb` atau `null`): `stock_code`, `direction`, `target_price`, `stop_price`, `horizon_days`, `status`, `void_reason`, `entry_date`, `entry_price`, `days_used`, `last_close`/`last_close_date`/`last_change_pct` (hanya saat `open`), `resolved_date`, `result_price`, `change_pct`, `close_requested`, `is_following`, `follower_count` (hanya untuk penulis), `can_follow`, `can_close`, `created_at`.
+  - `status`: `pending` (menunggu harga acuan), `open`, `target_hit`, `stop_hit`, `expired`, `closed` (ditutup penulis), `void` (tidak dinilai, alasan di `void_reason`: `post_removed`, `suspended`, `price_gap`, `no_data`, `target_at_entry`, `stop_at_entry`, `moderator`, `author_closed`).
+  - `change_pct` adalah perubahan harga dari harga acuan, bukan untung/rugi. Untuk ide bearish, perubahan negatif berarti harga turun sesuai arah ide.
+- `follow_post_idea(p_post_id, p_follow = true)` → `idea`. Mengikuti berhenti otomatis saat ide selesai. Error: `404 idea_not_found` (termasuk saling blokir), `400 idea_own`, `409 idea_finished`, `429 idea_follow_limit`.
+- `close_post_idea(p_post_id)` → `idea`. Ide `pending` langsung `void/author_closed`. Ide `open` ditutup pada harga penutupan hari bursa berikutnya menurut aturan batas waktu yang sama dengan harga acuan (supaya tidak bisa memilih harga setelah melihat pergerakan intraday).
+- Notifikasi baru `idea` saat ide selesai, untuk penulis dan pengikut: payload `{post_id, stock_code, direction, status, void_reason, change_pct, author_id, title, body}`, digabung per hari (`group_key` `ideas:<YYYYMMDD>`, `event_count` = jumlah ide). Jenis `idea` ikut di preferensi notifikasi.
+
+**Cara penilaian** (cron `ideas-evaluate` tiap 10 menit, memakai hari bursa yang datanya sudah masuk ≥20 menit):
+
+- **Harga acuan** = harga penutupan hari bursa saat ide dibuat bila dibuat sebelum `entry_cutoff` (bawaan 15:50 WIB, sebelum pre-closing), atau hari bursa berikutnya bila sesudahnya. Hari bursa diambil dari data harga yang masuk, jadi libur bursa otomatis terlewati.
+- **Target tercapai** bila harga tertinggi (bullish) atau terendah (bearish) hari itu menyentuh target. **Batas tersentuh** dengan cara yang sama ke arah sebaliknya. Bila keduanya terjadi di hari yang sama, dianggap **batas tersentuh** karena urutan intraday tidak diketahui. Bila harga dibuka melewati level (gap), harga hasil memakai harga pembukaan.
+- **Jangka habis** setelah `horizon_days` hari bursa, dengan harga penutupan terakhir. Bila saham tidak diperdagangkan pada lebih dari separuh jangka, ide **tidak dinilai** (`suspended`).
+- **Lonjakan harga** ≥ ambang (bawaan 45%, di atas batas auto rejection BEI) pada saham yang punya ide aktif menghentikan penilaian sampai moderator meninjau di Hub: aksi korporasi → ide `void/price_gap`; bukan → penilaian lanjut. Bila tidak ditinjau dalam `gap_review_days` (bawaan 7), ide dibatalkan otomatis.
+
 ### Info pesan (`0122`)
 
 - Seperti "Info pesan" WhatsApp: pengirim melihat kapan pesannya **terkirim** ke perangkat dan **dibaca** tiap penerima. Ada di DM, grup, dan chat CS; room saham tidak.

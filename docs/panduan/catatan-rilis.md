@@ -6,6 +6,15 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 29 November 2026
 
+### Jejak ide (migrasi `0218`, `integration` 0.4.0, Hub)
+
+- **Jejak ide**: nasabah bisa menambah kartu ide di postingan (saham, bullish/bearish, target dan harga batas opsional, jangka 5/20/60 hari bursa). Server menilai hasilnya dari harga harian: tercapai, menyentuh batas, jangka berakhir, ditutup penulis, atau tidak dinilai. Yang ditampilkan hanya hasil per ide, tanpa skor akurasi atau peringkat. Pengguna lain bisa **mengikuti** ide dan mendapat notifikasi saat ide selesai.
+- Aturan pasar Indonesia: target dan batas wajib sesuai fraksi harga BEI, harga acuan memakai penutupan hari bursa (batas waktu 15:50 WIB), saham Papan Pemantauan Khusus dan akun baru tidak bisa membuat ide, lonjakan harga di atas batas auto rejection (aksi korporasi) ditinjau moderator.
+- **Data harga** dikirim OLT lewat `POST /integration/v1/market/daily-prices` dengan API key berizin baru **Kirim harga harian** (`market_data`). Panduan untuk tim OLT: `docs/integration/harga-pasar.md`.
+- **Hub**: tab baru **Komunitas → Jejak ide** (kelompok Pengawasan) untuk status data harga, tinjauan lonjakan harga, daftar ide, membatalkan ide, dan pengaturan (Super Admin).
+- **Bawaan mati.** Jejak ide baru tampil di aplikasi setelah Super Admin mengaktifkannya di Hub. Nyalakan setelah data harga dari OLT sudah masuk beberapa hari.
+- **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`).
+
 ### Tautan berbagi profil (migrasi `0217`, `share-link` 0.1.7, Hub)
 
 - **Tautan profil** `https://<domain tautan>/u/<handle>` dengan desain yang sama dengan halaman post: foto, nama, label resmi/terverifikasi, bio, jumlah postingan, pengikut, dan mengikuti, bulan bergabung, tombol **Buka di aplikasi** (`<skema>://u/<handle>`), dan tautan unduh. Postingan profil tidak ditampilkan.
