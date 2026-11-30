@@ -118,7 +118,7 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | **Komunitas → Indeks** | Kelola daftar indeks dan instrumen untuk tab filter Stream |
 | **Komunitas → Akun resmi** | Kelola foto, nama, dan pratinjau akun resmi, dengan audit setiap perubahan |
 | **Komunitas → Fitur & versi** | Nyala/matikan fitur sosial, kill switch, dan versi minimum aplikasi per platform |
-| **Komunitas → Tab Stream** | Nyalakan atau matikan empat tab bawaan Stream (Terbaru, Teratas, Grafik & Media, Polling) |
+| **Komunitas → Tab Stream** | Nyalakan atau matikan lima tab bawaan Stream (Terbaru, Teratas, Grafik & Media, Polling, Ide) |
 | **Analitik** | Statistik pemakaian fitur sosial, filter Stream, dan notifikasi |
 
 ![Fitur & versi](gambar/fitur/hub-features.jpg)
