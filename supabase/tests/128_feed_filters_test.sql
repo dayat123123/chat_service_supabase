@@ -2,6 +2,7 @@ begin;
 select plan(24);
 
 update private.rate_limits set max_count = 1000 where action in ('post', 'comment');
+update cs.cs_settings set value = '{"enabled": false}' where key = 'ideas.config';
 
 select tests.create_user('ff_ani') as ani \gset
 select tests.create_user('ff_budi') as budi \gset
@@ -82,15 +83,15 @@ select throws_ok($$select cs_api.admin_feed_filters()$$, 'PT403', null, 'Agen CS
 reset role;
 
 select tests.authenticate_agent(:'product');
-select is(jsonb_array_length(cs_api.admin_feed_filters()), 4, 'Product melihat semua filter termasuk yang nonaktif');
+select is(jsonb_array_length(cs_api.admin_feed_filters()), 5, 'Product melihat semua filter termasuk yang nonaktif');
 select is((select e ->> 'enabled' from jsonb_array_elements(cs_api.admin_set_feed_filter_enabled('polls', true)) e
             where e ->> 'key' = 'polls'), 'true', 'Filter bisa dinyalakan lagi');
 select throws_ok($$select cs_api.admin_set_feed_filter_enabled('x', true)$$,
   'PT404', 'filter_not_found', 'Kunci filter divalidasi');
-select is(jsonb_array_length(cs_api.admin_set_feed_filter_enabled('top', false)), 4, 'Mematikan filter tidak menghapusnya');
+select is(jsonb_array_length(cs_api.admin_set_feed_filter_enabled('top', false)), 5, 'Mematikan filter tidak menghapusnya');
 select results_eq(
   $$select e ->> 'key' from jsonb_array_elements(cs_api.admin_feed_filters()) e$$,
-  $$values ('latest'::text), ('top'), ('media'), ('polls')$$,
+  $$values ('latest'::text), ('top'), ('media'), ('polls'), ('ideas')$$,
   'Urutan filter tetap bawaan');
 reset role;
 select is((select count(*)::integer from cs.cs_audit_log where action like 'feed_filter.%' and actor_id = :'product'), 2,

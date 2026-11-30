@@ -563,7 +563,7 @@ Untuk Super Admin dan akun berperan **Fitur & Banner**. Setiap perubahan tercata
 | Letak | Fungsi | Kapan dipakai |
 |---|---|---|
 | **Komunitas → Fitur & versi** | Kill switch, sakelar fitur aplikasi, versi minimum | Insiden, rilis aplikasi |
-| **Komunitas → Tab Stream** | Empat tab bawaan di atas stream aplikasi: Terbaru, Teratas, Grafik & Media, Polling | Menyembunyikan tab yang tidak dipakai |
+| **Komunitas → Tab Stream** | Lima tab bawaan di atas stream aplikasi: Terbaru, Teratas, Grafik & Media, Polling, Ide | Menyembunyikan tab yang tidak dipakai |
 | **Banner & Popup** | Strip di atas atau popup di tengah aplikasi nasabah, dengan statistik tayang dan klik | Gangguan, pemeliharaan, info, promo |
 
 Peran **Fitur & Banner** yang tidak punya Izin Komunitas hanya melihat dua tab itu di menu Komunitas, tanpa angka moderasi di atasnya. Tab yang terbuka ikut tersimpan di alamat halaman, jadi tautannya bisa dibagikan ke sesama pengelola.
@@ -576,7 +576,8 @@ Peran **Fitur & Banner** yang tidak punya Izin Komunitas hanya melihat dua tab i
 
 #### Tab Stream (Komunitas)
 
-- Isinya selalu empat tab bawaan dengan urutan tetap: **Terbaru**, **Teratas** (urut suka dan komentar), **Grafik & Media** (hanya post bergambar), dan **Polling** (hanya post polling). Tab tidak bisa ditambah, dihapus, diubah, atau diurutkan ulang.
+- Isinya selalu lima tab bawaan dengan urutan tetap: **Terbaru**, **Teratas** (urut suka dan komentar), **Grafik & Media** (hanya post bergambar), **Polling** (hanya post polling), dan **Ide** (hanya post jejak ide, termasuk yang sudah selesai). Tab tidak bisa ditambah, dihapus, diubah, atau diurutkan ulang.
+- Tab **Ide** hanya tampil di aplikasi selama fitur **Jejak ide** menyala (Komunitas → Jejak ide). Selama Jejak ide mati, barisnya diberi keterangan **Tidak tampil di aplikasi selama Jejak ide mati.** dan tidak muncul di pratinjau, walaupun sakelarnya aktif.
 - Yang bisa dilakukan hanya menyalakan atau mematikan sakelar **Aktif**. Tab yang dimatikan disembunyikan dari aplikasi tanpa dihapus. Bila tidak ada tab aktif, aplikasi tidak menampilkan pilihan tab.
 - **Pratinjau tab di aplikasi** menampilkan tab yang sedang aktif. Perubahan berlaku saat aplikasi membaca daftar tab berikutnya, tanpa rilis aplikasi.
 

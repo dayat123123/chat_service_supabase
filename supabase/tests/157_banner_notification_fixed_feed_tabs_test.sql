@@ -4,7 +4,7 @@ select plan(8);
 select tests.create_agent('Pandu Produk', '{product}', '{}') as product \gset
 select tests.create_agent('Cici CS', '{cs_agent}', '{"general": 1}') as cici \gset
 
-select is((select count(*)::int from public.feed_filters), 4, 'Tab Stream tetap empat tab bawaan');
+select is((select count(*)::int from public.feed_filters), 5, 'Tab Stream tetap lima tab bawaan');
 select throws_ok($$insert into public.feed_filters (key, label_en, label_id) values ('video', 'Video', 'Video')$$,
   '23514', null, 'Tab Stream baru ditolak');
 select hasnt_function('cs_api', 'admin_save_feed_filter', 'Tidak ada lagi RPC tambah/ubah tab Stream');

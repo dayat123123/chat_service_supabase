@@ -6,6 +6,13 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 30 November 2026
 
+### Tab Stream Ide (migrasi `0222`, Hub, library 2.4.0)
+
+- Tab bawaan kelima **Ide** di atas stream aplikasi: hanya postingan yang punya jejak ide, terbaru dulu. Bawaannya aktif, tetapi server menyembunyikannya selama **Jejak ide** mati, jadi tidak ada tab kosong.
+- Hub: **Komunitas → Tab Stream** menampilkan baris **Ide** dengan isi "Hanya post jejak ide" dan keterangan bila Jejak ide sedang mati.
+- Aplikasi: library `rendezvous_community` 2.4.0 menampilkan ikon lampu dan langsung memasukkan postingan ide baru ke tab. Aplikasi dengan library lama tetap mendapat tab Ide (penyaringan di server), hanya ikonnya umum.
+- Langkah: migrasi berjalan lewat `make up` (atau `make migrate`), lalu perbarui Hub. Tidak ada pengaturan baru.
+
 ### Hub: menu tersusun per bidang, Berbagi Trade jadi menu sendiri (Hub saja)
 
 - Bilah atas kini berurutan per bidang dengan garis pemisah: layanan nasabah (Layanan Nasabah, Akun Nasabah, Pusat Bantuan), fitur aplikasi (Komunitas, Berbagi Trade, Banner & Popup), Kepatuhan, pemantauan (Dashboard, Laporan), lalu Pengaturan.
