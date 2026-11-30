@@ -79,7 +79,7 @@ Hubungan versinya:
 | Pool koneksi | PgBouncer | 1.24 | Membatasi koneksi ke Postgres saat layanan direplika |
 | Cache | Valkey (pengganti Redis, open source) | 9.0 | Penghitung rate limit login |
 | Antivirus | ClamAV | 1.5.4 | Memindai dokumen dan video chat CS |
-| Layanan buatan sendiri | Go | 1.24 / 1.26 | auth-bridge, media, classifier, notifier, sentinel, healer, backup, janitor, integration, research, nasabah-gateway, link-preview, share-link, trade-relay |
+| Layanan buatan sendiri | Go | 1.24 / 1.26 | auth-bridge, media, classifier, notifier, sentinel, healer, backup, janitor, integration, research, nasabah-gateway, link-preview, share-link |
 | Backup | pg_receivewal + pg_basebackup + restic | — | WAL terus-menerus + backup penuh terenkripsi ke S3 atau folder lokal |
 | Push | Firebase Cloud Messaging (FCM) | — | Push ke Android dan iOS |
 | Web staf | React, TypeScript, Vite, TanStack Query/Router, Tailwind, Radix UI, Zod | React 19, Node 24 | Hub cepat, terketik, dan teruji (±900 tes) |
@@ -118,7 +118,7 @@ Setiap node adalah satu container. Kartu yang sama tampil di Hub, **Pengaturan �
 | `media` (2 replika) | Pintu unggah file nasabah: memeriksa jenis file, membuang EXIF/GPS, meminta `classifier` menilai gambar dan `clamav` memindai dokumen/video, lalu menyimpan ke Storage |
 | `classifier` (2 replika) | Model AI lokal untuk menilai gambar tidak pantas (NSFW) sebelum boleh tampil |
 | `clamav` | Antivirus untuk dokumen dan video chat CS (signature diperbarui otomatis) |
-| `integration` (2 replika) | API `/integration/v1` untuk sistem OLT: notifikasi transaksi ke nasabah dan postingan akun bot resmi, dengan API key yang dibuat di Hub |
+| `integration` (2 replika) | API `/integration/v1` untuk sistem OLT: notifikasi transaksi ke nasabah, postingan akun bot resmi, dan order serta trade rekening trader untuk Berbagi Trade (OLT menarik daftar trader dan mengirim event; server tidak memanggil OLT), dengan API key yang dibuat di Hub |
 | `research` | Riset: menerima data riset (saat ini file XBRL laporan keuangan IDX) di `/integration/v1/research` dan dari Hub, mengurai satu file sekali jalan, lalu membuat ringkasan dan kartu riset sebagai postingan resmi yang menunggu persetujuan. Dokumen sumber (PDF/XLSX laporan asli) diperiksa isi dan antivirusnya sebelum ikut dilampirkan. Container sendiri dengan batas CPU dan memori kecil agar tidak membebani layanan lain |
 | `nasabah-gateway` | Jembatan menu **Akun Nasabah** di Hub ke csAdmin OLT dengan token integrasi Ed25519. Khusus staf, dan memeriksa 2FA |
 | `notifier` | Mengambil antrean push di database dan mengirimnya ke HP lewat FCM. Kunci Firebase diunggah Super Admin di Hub (disimpan di Vault) |
@@ -128,8 +128,6 @@ Setiap node adalah satu container. Kartu yang sama tampil di Hub, **Pengaturan �
 | `sentinel` | Memantau semua layanan, disk, dan database setiap ±30 detik, membuat alert, mengirimnya ke Telegram/email, dan mengisi Peta layanan |
 | `healer` | Me-restart otomatis layanan yang hidup tetapi macet, satu replika demi satu |
 | `backup` | WAL terus-menerus + backup penuh terenkripsi (restic) ke S3 atau folder lokal, uji restore mingguan |
-| `trade-relay` | Relay order/trade realtime dari OLT untuk fitur Berbagi Trade. **Dijeda**, tidak berjalan |
-
 ### 5.4 Data
 
 | Node | Fungsi |

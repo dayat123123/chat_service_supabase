@@ -1,6 +1,8 @@
 package server
 
 import (
+	"compress/flate"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -24,17 +26,22 @@ import (
 )
 
 const (
-	MaxMessages = 500
-	MaxPosts    = 50
-	MaxPrices   = 1000
+	MaxMessages    = 500
+	MaxPosts       = 50
+	MaxPrices      = 1000
+	MaxOrderEvents = 500
 
 	degradedAfter = 3
 )
+
+var errDecodedTooLarge = errors.New("decoded body too large")
 
 type Store interface {
 	Notify(ctx context.Context, keyID string, messages json.RawMessage, ip string) (json.RawMessage, error)
 	BotPosts(ctx context.Context, keyID string, posts json.RawMessage, ip string) (json.RawMessage, error)
 	MarketPrices(ctx context.Context, keyID string, prices json.RawMessage, ip string) (json.RawMessage, error)
+	OrderEvents(ctx context.Context, keyID string, events json.RawMessage, ip string) (json.RawMessage, error)
+	OrderAccounts(ctx context.Context, keyID string, known *int64, ip string) (json.RawMessage, error)
 	SystemHealth(ctx context.Context, keyID, ip string) (json.RawMessage, error)
 	SystemNodes(ctx context.Context, keyID, ip string) (json.RawMessage, error)
 }
@@ -59,13 +66,14 @@ type Options struct {
 }
 
 type endpoint struct {
-	name   string
-	scope  string
-	method string
-	field  string
-	max    int
-	call   func(ctx context.Context, keyID string, items json.RawMessage, ip string) (json.RawMessage, error)
-	read   func(ctx context.Context, keyID, ip string) (json.RawMessage, error)
+	name        string
+	scope       string
+	method      string
+	field       string
+	max         int
+	call        func(ctx context.Context, keyID string, items json.RawMessage, ip string) (json.RawMessage, error)
+	read        func(ctx context.Context, keyID, ip string, r *http.Request) (json.RawMessage, error)
+	conditional bool
 }
 
 type Server struct {
@@ -73,6 +81,8 @@ type Server struct {
 	notify    endpoint
 	botPosts  endpoint
 	market    endpoint
+	trades    endpoint
+	accounts  endpoint
 	health    endpoint
 	nodes     endpoint
 	slots     chan struct{}
@@ -113,8 +123,20 @@ func New(opts Options) *Server {
 		call: opts.Store.BotPosts}
 	s.market = endpoint{name: "market_prices", scope: keys.ScopeMarketData, method: http.MethodPost, field: "prices", max: MaxPrices,
 		call: opts.Store.MarketPrices}
-	s.health = endpoint{name: "system_health", scope: keys.ScopeHealthRead, method: http.MethodGet, read: opts.Store.SystemHealth}
-	s.nodes = endpoint{name: "system_nodes", scope: keys.ScopeHealthRead, method: http.MethodGet, read: opts.Store.SystemNodes}
+	s.trades = endpoint{name: "order_events", scope: keys.ScopeOrderEvents, method: http.MethodPost, field: "events",
+		max: MaxOrderEvents, call: opts.Store.OrderEvents}
+	s.accounts = endpoint{name: "order_accounts", scope: keys.ScopeOrderEvents, method: http.MethodGet, conditional: true,
+		read: func(ctx context.Context, keyID, ip string, r *http.Request) (json.RawMessage, error) {
+			return opts.Store.OrderAccounts(ctx, keyID, knownVersion(r.Header.Get("If-None-Match")), ip)
+		}}
+	s.health = endpoint{name: "system_health", scope: keys.ScopeHealthRead, method: http.MethodGet,
+		read: func(ctx context.Context, keyID, ip string, _ *http.Request) (json.RawMessage, error) {
+			return opts.Store.SystemHealth(ctx, keyID, ip)
+		}}
+	s.nodes = endpoint{name: "system_nodes", scope: keys.ScopeHealthRead, method: http.MethodGet,
+		read: func(ctx context.Context, keyID, ip string, _ *http.Request) (json.RawMessage, error) {
+			return opts.Store.SystemNodes(ctx, keyID, ip)
+		}}
 	s.lastError.Store("")
 	return s
 }
@@ -143,6 +165,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ep = &s.botPosts
 	case "/market/daily-prices":
 		ep = &s.market
+	case "/orders/events":
+		ep = &s.trades
+	case "/orders/accounts":
+		ep = &s.accounts
 	case "/system/health":
 		ep = &s.health
 	case "/system/nodes":
@@ -289,7 +315,7 @@ func (s *Server) serveRead(ep *endpoint, w http.ResponseWriter, r *http.Request,
 
 	ctx, cancel := context.WithTimeout(r.Context(), s.opts.RequestTimeout)
 	defer cancel()
-	out, err := ep.read(ctx, key.ID, ip)
+	out, err := ep.read(ctx, key.ID, ip, r)
 	var api *store.APIError
 	switch {
 	case errors.As(err, &api):
@@ -306,30 +332,104 @@ func (s *Server) serveRead(ep *endpoint, w http.ResponseWriter, r *http.Request,
 		return s.fail(w, http.StatusServiceUnavailable, codeUnavailable, "", 5*time.Second, key)
 	}
 	s.storeOK()
-	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
+	if ep.conditional {
+		var state struct {
+			Version *int64 `json:"version"`
+			Changed *bool  `json:"changed"`
+		}
+		if json.Unmarshal(out, &state) == nil && state.Version != nil {
+			w.Header().Set("ETag", strconv.Quote(strconv.FormatInt(*state.Version, 10)))
+			if state.Changed != nil && !*state.Changed {
+				w.WriteHeader(http.StatusNotModified)
+				return outcome{status: http.StatusNotModified, code: "not_modified", key: key}
+			}
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(out)
 	return outcome{status: http.StatusOK, code: "ok", key: key}
 }
 
+func knownVersion(header string) *int64 {
+	tag, _, _ := strings.Cut(header, ",")
+	tag = strings.TrimSpace(tag)
+	tag = strings.TrimPrefix(tag, "W/")
+	tag = strings.Trim(tag, `"`)
+	v, err := strconv.ParseInt(tag, 10, 64)
+	if err != nil || v <= 0 {
+		return nil
+	}
+	return &v
+}
+
+type capped struct {
+	r    io.Reader
+	left int64
+}
+
+func (c *capped) Read(p []byte) (int, error) {
+	if c.left < 0 {
+		return 0, errDecodedTooLarge
+	}
+	if int64(len(p)) > c.left+1 {
+		p = p[:c.left+1]
+	}
+	n, err := c.r.Read(p)
+	c.left -= int64(n)
+	if c.left < 0 {
+		return n, errDecodedTooLarge
+	}
+	return n, err
+}
+
+func (s *Server) bodyReader(w http.ResponseWriter, r *http.Request) (io.Reader, func(), int, string) {
+	raw := http.MaxBytesReader(w, r.Body, s.opts.MaxBodyBytes)
+	switch strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Encoding"))) {
+	case "", "identity":
+		return raw, func() {}, 0, ""
+	case "gzip":
+		zr, err := gzip.NewReader(raw)
+		if err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				return nil, nil, http.StatusRequestEntityTooLarge, codeBodyTooLarge
+			}
+			return nil, nil, http.StatusBadRequest, codeInvalidEncoding
+		}
+		return &capped{r: zr, left: s.opts.MaxBodyBytes}, func() { _ = zr.Close() }, 0, ""
+	}
+	return nil, nil, http.StatusUnsupportedMediaType, codeUnsupportedEncoding
+}
+
+func bodyError(err error) (int, string) {
+	var tooLarge *http.MaxBytesError
+	var corrupt flate.CorruptInputError
+	switch {
+	case errors.As(err, &tooLarge), errors.Is(err, errDecodedTooLarge):
+		return http.StatusRequestEntityTooLarge, codeBodyTooLarge
+	case errors.Is(err, gzip.ErrChecksum), errors.Is(err, gzip.ErrHeader), errors.As(err, &corrupt):
+		return http.StatusBadRequest, codeInvalidEncoding
+	}
+	return http.StatusBadRequest, codeInvalidJSON
+}
+
 func (s *Server) readBatch(ep *endpoint, w http.ResponseWriter, r *http.Request) (json.RawMessage, int, int, string) {
-	body := http.MaxBytesReader(w, r.Body, s.opts.MaxBodyBytes)
+	body, done, status, code := s.bodyReader(w, r)
+	if status != 0 {
+		return nil, 0, status, code
+	}
+	defer done()
 	dec := json.NewDecoder(body)
 	var payload map[string]json.RawMessage
 	if err := dec.Decode(&payload); err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			return nil, 0, http.StatusRequestEntityTooLarge, codeBodyTooLarge
-		}
-		return nil, 0, http.StatusBadRequest, codeInvalidJSON
+		status, code := bodyError(err)
+		return nil, 0, status, code
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			return nil, 0, http.StatusRequestEntityTooLarge, codeBodyTooLarge
-		}
-		return nil, 0, http.StatusBadRequest, codeInvalidJSON
+		status, code := bodyError(err)
+		return nil, 0, status, code
 	}
 	raw, ok := payload[ep.field]
 	var items []json.RawMessage
@@ -358,7 +458,7 @@ func (s *Server) record(endpoint string, res outcome, elapsed time.Duration) {
 		s.handled++
 		s.duration += elapsed.Seconds()
 	}
-	if endpoint == s.market.name {
+	if endpoint != s.notify.name && endpoint != s.botPosts.name {
 		return
 	}
 	target := s.messages
@@ -448,7 +548,8 @@ func summary(out json.RawMessage) map[string]int {
 		return nil
 	}
 	counts := map[string]int{}
-	for _, k := range []string{"queued", "accepted", "devices", "inbox", "no_recipient", "duplicate", "invalid", "published", "rejected", "rate_limited"} {
+	for _, k := range []string{"queued", "accepted", "devices", "inbox", "no_recipient", "duplicate", "invalid", "published",
+		"rejected", "rate_limited", "received", "ignored", "dropped"} {
 		var n int
 		if raw, ok := body[k]; ok && json.Unmarshal(raw, &n) == nil {
 			counts[k] = n

@@ -29,6 +29,7 @@ const (
 	wideKey   = "oik_BroadcastKey000000000000000000000000000000"
 	healthKey = "oik_HealthReadKey00000000000000000000000000000"
 	marketKey = "oik_MarketDataKey00000000000000000000000000000"
+	tradeKey  = "oik_OrderEventsKey0000000000000000000000000000"
 )
 
 type fakeKeys struct {
@@ -48,6 +49,7 @@ func newFakeKeys() *fakeKeys {
 		hash(wideKey):   {ID: "k-wide", Prefix: "Broadcas", Scopes: []string{keys.ScopeNotify, keys.ScopeNotifyBroadcast}, RateLimit: 100},
 		hash(healthKey): {ID: "k-health", Prefix: "HealthRe", Scopes: []string{keys.ScopeHealthRead}, RateLimit: 2},
 		hash(marketKey): {ID: "k-market", Prefix: "MarketDa", Scopes: []string{keys.ScopeMarketData}, RateLimit: 100},
+		hash(tradeKey):  {ID: "k-trade", Prefix: "TradeEve", Scopes: []string{keys.ScopeOrderEvents}, RateLimit: 100},
 	}}
 }
 
@@ -110,6 +112,18 @@ func (f *fakeStore) BotPosts(_ context.Context, keyID string, items json.RawMess
 
 func (f *fakeStore) MarketPrices(_ context.Context, keyID string, items json.RawMessage, ip string) (json.RawMessage, error) {
 	return f.do("market_prices", keyID, items, ip)
+}
+
+func (f *fakeStore) OrderEvents(_ context.Context, keyID string, items json.RawMessage, ip string) (json.RawMessage, error) {
+	return f.do("order_events", keyID, items, ip)
+}
+
+func (f *fakeStore) OrderAccounts(_ context.Context, keyID string, known *int64, ip string) (json.RawMessage, error) {
+	arg := json.RawMessage("null")
+	if known != nil {
+		arg = json.RawMessage(fmt.Sprint(*known))
+	}
+	return f.do("order_accounts", keyID, arg, ip)
 }
 
 func (f *fakeStore) SystemHealth(_ context.Context, keyID, ip string) (json.RawMessage, error) {

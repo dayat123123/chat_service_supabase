@@ -67,13 +67,13 @@ Nama produk: **Rendezvous** (sebelumnya disebut OLT Social di sebagian dokumen l
 - Moderasi dan keamanan konten, kepatuhan (kasus, audit, dokumen hukum, bukti).
 - Rendezvous Hub untuk semua peran staf, dan integrasi dengan OLT (token sosial, `/integration/v1`, gateway Akun Nasabah).
 - Operasional: pemantauan, alert, pemulihan otomatis, backup, pembersihan file, retensi.
+- Berbagi Trade (bawaan mati, dinyalakan Kepatuhan dari Hub): data order dikirim OLT lewat `/integration/v1/trade/*` (4.12).
 
 **Di luar lingkup:**
 
-- Data bisnis trading (harga, grafik, order book, order, mutasi dana, portofolio). Semua milik OLT dan tidak disimpan server.
+- Data bisnis trading (harga, grafik, order book, order, mutasi dana, portofolio). Semua milik OLT dan tidak disimpan server, kecuali order rekening trader Berbagi Trade yang dikirim OLT (disimpan 30 hari, 4.12).
 - Login nasabah ke sistem OLT. Server tidak pernah memanggil OLT untuk login.
 - Telepon CS ke nasabah (dibatalkan).
-- **Berbagi Trade** (dijeda): kode ada, tetapi flag Hub `SHOW_TRADE_SHARE=false` dan `trade-relay` tidak dijalankan. Dicatat ringkas di 4.12 sebagai kemampuan masa depan.
 - Klien non-Flutter. WebView ditolak; SDK headless (TypeScript dan Kotlin Multiplatform) direncanakan tetapi belum dimulai.
 - Profil deploy `cluster` (masih kerangka) dan database cloud terkelola (tidak didukung).
 
@@ -139,7 +139,7 @@ Semua path relatif terhadap repo server `chat_service_supabase` kecuali disebut 
 | `docs/nasabah/README.md`, `docs/integration/README.md`, `docs/push/README.md` | Gateway Akun Nasabah, API integrasi OLT, push |
 | `docs/system-health/README.md`, `docs/backup/README.md`, `docs/evidence/README.md` | Kesehatan sistem, backup, karantina bukti |
 | `docs/testing/README.md`, `docs/testing/report-2026-11-03.md` | Strategi uji dan hasil uji beban, keamanan, chaos |
-| `docs/berbagi-trade/` | Rencana dan operasional Berbagi Trade (dijeda) |
+| `docs/berbagi-trade/` | Rencana dan operasional Berbagi Trade |
 | `docs/api/openapi.yaml`, `docs/api/asyncapi.yaml` | Kontrak HTTP dan Realtime |
 | `services/*/README.md` | Dokumen tiap layanan Go |
 | `supabase/migrations/`, `supabase/tests/` | Sumber kebenaran aturan bisnis dan tesnya |
@@ -210,7 +210,7 @@ Prinsip desain yang mengikat seluruh kebutuhan:
 | HUB | Login staf dengan 2FA dan kunci akun, sesi per tab, akun dan peran staf, izin, aturan persetujuan, Fitur & versi, Tab Stream, Indeks, Akun resmi, Postingan resmi, analitik, command palette, ID/EN, mode gelap |
 | INT | Kontrak token sosial, status integrasi aplikasi, API `/integration/v1` (notifikasi transaksi, siaran, bot), API key, gateway Akun Nasabah ke csAdmin |
 | OPS | Profil deploy, migrasi, Kesehatan sistem dan alert, Peta layanan, healer, backup dan restore, janitor, retensi, jadwal pg_cron, log |
-| TRADE | Berbagi Trade (dijeda, di luar lingkup rilis ini) |
+| TRADE | Berbagi Trade (bawaan mati) |
 
 ### 2.3 Kelas dan karakteristik pengguna
 
@@ -236,7 +236,7 @@ Prinsip desain yang mengikat seluruh kebutuhan:
 | `product` | Fitur & Banner | Fitur & versi, Tab Stream, Banner & Popup (0121) |
 | `cs_content` | Pusat Bantuan | Topik chat CS dan artikel FAQ (0126) |
 
-Izin tambahan: **izin Komunitas** (`community.post`, `community.publish`, `community.moderate`, `community.sanction`, `community.accounts`, 0057) dan **izin Akun Nasabah** (`online_user.view`, `online_user.manage`, `online_user.demo`, `online_user.approve`, `online_user.approve_own`, `online_user.status`, `opening_account.send`, 0044–0047). Izin Berbagi Trade ada di database tetapi disembunyikan (0160). Rinciannya di 4.9.
+Izin tambahan: **izin Komunitas** (`community.post`, `community.publish`, `community.moderate`, `community.sanction`, `community.accounts`, 0057), **izin Akun Nasabah** (`online_user.view`, `online_user.manage`, `online_user.demo`, `online_user.approve`, `online_user.approve_own`, `online_user.status`, `opening_account.send`, 0044–0047), dan **izin Berbagi Trade** (`trade_share.review`, `trade_share.manage`, 0160, 0221). Rinciannya di 4.9.
 
 **Pihak sistem:** aplikasi dan backend OLT (penerbit token, pemasang library), notifEngine OLT (klien `/integration/v1`), csAdmin OLT (tujuan nasabah-gateway), Google FCM, penyedia S3, Telegram/SMTP.
 
@@ -296,7 +296,7 @@ Karakteristik pengguna yang memengaruhi desain:
 | `edge` | Traefik ↔ Kong, `cs-console`, `nasabah-gateway` | Tidak (kecuali node yang juga di `egress`) |
 | `app` | Layanan API dan layanan Go | Tidak |
 | `data` | `db`, `pgbouncer`, `valkey` dan layanan yang butuh database langsung | Tidak |
-| `egress` | Hanya node yang perlu keluar: `traefik`, `functions`, `notifier`, `sentinel`, `link-preview`, `backup`, `clamav`, `nasabah-gateway`, `trade-relay` (dijeda) | Ya |
+| `egress` | Hanya node yang perlu keluar: `traefik`, `functions`, `notifier`, `sentinel`, `link-preview`, `backup`, `clamav`, `nasabah-gateway` | Ya |
 
 `healer` tidak tersambung ke network mana pun (hanya Docker socket). Segmen diambil dari `docker/compose.yml`.
 
@@ -319,7 +319,7 @@ Replika adalah nilai bawaan profil `dev`/`single` (`*_REPLICAS` di `docker/.env.
 | `media` | Pintu unggah nasabah: cek isi file, buang EXIF/GPS/XMP, minta classifier dan clamav, simpan ke Storage | Go, media 0.3.0 | 2 | app |
 | `classifier` | Penilai NSFW lokal (MobileNetV4, CPU); fail closed | Go, classifier 0.1.1 | 2 | app |
 | `clamav` | Antivirus dokumen dan video chat CS (clamd INSTREAM, freshclam 4×/hari) | ClamAV 1.5.4 | 1 | app, egress |
-| `integration` | API `/integration/v1` untuk OLT: notifikasi transaksi per `cust_id`, siaran, bot resmi; API key + CIDR + rate limit | Go, integration 0.2.0 | 2 | app |
+| `integration` | API `/integration/v1` untuk OLT: notifikasi transaksi per `cust_id`, siaran, bot resmi, data order Berbagi Trade (`/orders/accounts`, `/orders/events`); body POST boleh gzip; API key + CIDR + rate limit | Go, integration 0.5.0 | 2 | app |
 | `nasabah-gateway` | Jembatan menu Akun Nasabah ke csAdmin OLT (`/online/*`) dengan token Ed25519; cek izin dan aal2 | Go, nasabah-gateway 0.1.0 | 1 | edge, app, egress |
 | `notifier` | Ambil antrean push dari database, kirim ke FCM; kunci Firebase dari Vault tanpa restart | Go, notifier 0.2.0 | 1 | app, egress |
 | `link-preview` | Ambil judul/gambar pratinjau tautan dengan proteksi SSRF; gambar lewat classifier | Go, link-preview 0.2.0 | 1 | app, egress |
@@ -327,7 +327,6 @@ Replika adalah nilai bawaan profil `dev`/`single` (`*_REPLICAS` di `docker/.env.
 | `sentinel` | Pantau layanan, disk, database, antrean, metrik tiap 30 detik; kirim `health_report`; alert Telegram/email; isi Peta layanan | Go, sentinel 0.5.0 | 1 | app, data, egress |
 | `healer` | Restart container berlabel `olt.autoheal=true` yang unhealthy ≥ 60 dtk, maks 3×/jam per layanan, 1 restart per 30 dtk | Go, healer 0.2.0 | 1 | tanpa network |
 | `backup` | WAL terus-menerus (`pg_receivewal`), backup penuh (`pg_basebackup`) dan file storage, enkripsi restic ke S3 atau folder lokal, uji restore mingguan | Go, backup 0.2.0 | 1 | data, app, egress |
-| `trade-relay` | Relay order/trade untuk Berbagi Trade. **Dijeda, tidak dijalankan** | Go, trade-relay 0.1.0 | 0 | app, egress |
 | `db` | PostgreSQL: semua data dan aturan bisnis, pg_cron (±29 job aktif), Vault | Supabase Postgres 17.11.0.008 | 1 | data |
 | `pgbouncer` | Pool koneksi mode `session`, pool bawaan 24, pantau IP `db` tiap 2 dtk | PgBouncer 1.24.0 | 1 | data |
 | `valkey` | Penghitung rate limit auth-bridge; isinya boleh hilang | Valkey 9.0.7 | 1 | data |
@@ -444,7 +443,7 @@ Kebutuhan fungsional dikelompokkan per modul dengan kode yang sama dengan BRD. S
 | 4.9 | Rendezvous Hub dan administrasi staf | HUB |
 | 4.10 | Integrasi OLT | INT |
 | 4.11 | Operasional | OPS |
-| 4.12 | Berbagi Trade (dijeda) | TRADE |
+| 4.12 | Berbagi Trade | TRADE |
 
 ### 4.1 Akun nasabah (AKUN)
 
@@ -626,7 +625,7 @@ Modul AKUN mencakup siklus hidup akun komunitas nasabah: penukaran token sosial 
 | Deskripsi | Sistem harus menampilkan versi berlaku terbaru setiap dokumen hukum beserta status wajib dan status persetujuan nasabah. |
 | Aktor | Nasabah |
 | Prakondisi | Sesi sosial aktif. |
-| Proses dan aturan | 1) `get_legal_documents()` mengembalikan satu versi terbaru per jenis (`terms`, `community_guidelines`, `privacy`) yang `effective_at <= now()`, berisi `id, kind, version, title, body, change_summary, effective_at, required, accepted` (0062). <br>2) Jenis wajib diatur `legal.required_kinds`, bawaan `["terms","community_guidelines"]`. <br>3) Dokumen Berbagi Trade tidak tampil di daftar umum (dijeda, lihat TRADE). <br>4) Library memuat daftar sekali per sesi saat login dan memuat ulang setelah menyetujui. <br>5) Penerbitan dokumen dengan empat mata ada di FR-PATUH. |
+| Proses dan aturan | 1) `get_legal_documents()` mengembalikan satu versi terbaru per jenis (`terms`, `community_guidelines`, `privacy`) yang `effective_at <= now()`, berisi `id, kind, version, title, body, change_summary, effective_at, required, accepted` (0062). <br>2) Jenis wajib diatur `legal.required_kinds`, bawaan `["terms","community_guidelines"]`. <br>3) Dokumen Berbagi Trade tidak tampil di daftar umum; disetujui di alur Berbagi Trade (lihat TRADE). <br>4) Library memuat daftar sekali per sesi saat login dan memuat ulang setelah menyetujui. <br>5) Penerbitan dokumen dengan empat mata ada di FR-PATUH. |
 | Keluaran | Daftar dokumen; banner `CommunityConsentBanner` bila ada dokumen wajib yang belum disetujui. |
 | Kode error | — |
 | Antarmuka | RPC `get_legal_documents`; Library: `legalDocuments()`, `pendingLegalDocuments()`, `CommunityLegalDocumentReader`, `showCommunityLegalDocument`, `CommunityConsentBanner`, `CommunityAccountSettings` |
@@ -3508,7 +3507,7 @@ Di luar modul ini: pembuatan tiket, pengisian pertanyaan awal oleh nasabah, sara
 
 ### 4.6 Notifikasi dan promosi (NOTIF)
 
-Modul ini mencakup kotak notifikasi di aplikasi nasabah beserta badge, jenis notifikasi dan penggabungannya, preferensi per jenis dan jam tenang, ringkasan saham pantauan, serta push ke HP lewat layanan notifier dan Firebase Cloud Messaging (FCM). Sisi Hub mencakup unggah kunci Firebase oleh Super Admin (disimpan di Vault), status push, kampanye notifikasi di Komunitas → Notifikasi, dan menu Banner & Popup (strip, popup, frekuensi, statistik, rasio gambar, notifikasi info `app_notices` dengan persetujuan empat mata opsional). Notifikasi transaksi dari OLT lewat `/integration/v1` ditulis di modul INT; di sini hanya pemetaan preferensinya. Jenis notifikasi Berbagi Trade (`trade_activity`, `trade_share`) ada di skema tetapi fiturnya dijeda.
+Modul ini mencakup kotak notifikasi di aplikasi nasabah beserta badge, jenis notifikasi dan penggabungannya, preferensi per jenis dan jam tenang, ringkasan saham pantauan, serta push ke HP lewat layanan notifier dan Firebase Cloud Messaging (FCM). Sisi Hub mencakup unggah kunci Firebase oleh Super Admin (disimpan di Vault), status push, kampanye notifikasi di Komunitas → Notifikasi, dan menu Banner & Popup (strip, popup, frekuensi, statistik, rasio gambar, notifikasi info `app_notices` dengan persetujuan empat mata opsional). Notifikasi transaksi dari OLT lewat `/integration/v1` ditulis di modul INT; di sini hanya pemetaan preferensinya. Jenis notifikasi Berbagi Trade (`trade_activity`, `trade_share`) ada di skema dan hanya muncul di preferensi bila fiturnya dinyalakan (0167, TRADE).
 
 #### FR-NOTIF-01 Pembuatan notifikasi in-app
 
@@ -3517,7 +3516,7 @@ Modul ini mencakup kotak notifikasi di aplikasi nasabah beserta badge, jenis not
 | Deskripsi | Sistem harus membuat baris notifikasi untuk penerima dari setiap peristiwa sosial, kecuali untuk diri sendiri dan pasangan yang saling blokir. |
 | Aktor | Sistem (trigger) |
 | Prakondisi | Peristiwa sumber terjadi (balasan, mention, like, follow, pesan, pengumuman, keputusan banding, postingan akun diikuti, ringkasan, moderasi). |
-| Proses dan aturan | 1) `private.notify(user, actor, type, payload, group_key)`: diabaikan bila penerima = pelaku atau saling blokir (0003). <br>2) Jenis yang diizinkan constraint `notifications_type`: `reply`, `mention`, `like`, `follow`, `message`, `announcement`, `appeal`, `followed_post`, `watchlist_digest`, `moderation`, serta `trade_activity`, `trade_share` (dijeda) (0087, 0163). <br>3) Notifikasi `message` dibuat untuk anggota DM/grup yang tidak membisukan room, digabung per room (`message:room:<id>`); room saham tidak memberi notifikasi pesan; pesan sistem grup tidak memberi notifikasi (0173). <br>4) Konten yang ditahan (`held`) tidak memicu notifikasi mention, balasan, atau pesan (content-safety.md §3). <br>5) `private.notify` membuang `mention` bila `private.mention_allowed` false (0172). |
+| Proses dan aturan | 1) `private.notify(user, actor, type, payload, group_key)`: diabaikan bila penerima = pelaku atau saling blokir (0003). <br>2) Jenis yang diizinkan constraint `notifications_type`: `reply`, `mention`, `like`, `follow`, `message`, `announcement`, `appeal`, `followed_post`, `watchlist_digest`, `moderation`, serta `trade_activity`, `trade_share` (Berbagi Trade) (0087, 0163). <br>3) Notifikasi `message` dibuat untuk anggota DM/grup yang tidak membisukan room, digabung per room (`message:room:<id>`); room saham tidak memberi notifikasi pesan; pesan sistem grup tidak memberi notifikasi (0173). <br>4) Konten yang ditahan (`held`) tidak memicu notifikasi mention, balasan, atau pesan (content-safety.md §3). <br>5) `private.notify` membuang `mention` bila `private.mention_allowed` false (0172). |
 | Keluaran | Baris `public.notifications` |
 | Kode error | — |
 | Antarmuka | `private.notify`; tabel `public.notifications` |
@@ -3980,7 +3979,7 @@ Modul ini mencakup kotak notifikasi di aplikasi nasabah beserta badge, jenis not
 
 ### 4.7 Moderasi dan keamanan konten (MOD)
 
-Modul MOD mencakup semua aturan yang menjaga konten komunitas tetap aman: laporan pengguna, rantai trigger pemeriksaan konten (kata terlarang, normalisasi, kategori tautan/kontak/promosi, pembatasan akun baru), moderasi gambar NSFW, antrean dan keputusan moderator di Hub, sanksi bertingkat, banding, toleransi nol (CSAM), anti-manipulasi saham, alat staf untuk room saham (slow mode, pin, moderator room), riwayat edit, dan aturan membuka konten privat. Semua aturan ditegakkan di database sehingga berlaku untuk semua klien (docs/content-safety.md). Pengelolaan isi kebijakan (versi, draf, empat mata, ambang, daftar kata) ada di modul PATUH (4.8). Penanganan tiket CS ada di modul CS, permintaan pesan DM di CHAT, blokir/mute akun dan hapus akun dari sisi pengguna di AKUN, kill switch dan izin staf di HUB, sisi Kepatuhan Berbagi Trade di TRADE (dijeda).
+Modul MOD mencakup semua aturan yang menjaga konten komunitas tetap aman: laporan pengguna, rantai trigger pemeriksaan konten (kata terlarang, normalisasi, kategori tautan/kontak/promosi, pembatasan akun baru), moderasi gambar NSFW, antrean dan keputusan moderator di Hub, sanksi bertingkat, banding, toleransi nol (CSAM), anti-manipulasi saham, alat staf untuk room saham (slow mode, pin, moderator room), riwayat edit, dan aturan membuka konten privat. Semua aturan ditegakkan di database sehingga berlaku untuk semua klien (docs/content-safety.md). Pengelolaan isi kebijakan (versi, draf, empat mata, ambang, daftar kata) ada di modul PATUH (4.8). Penanganan tiket CS ada di modul CS, permintaan pesan DM di CHAT, blokir/mute akun dan hapus akun dari sisi pengguna di AKUN, kill switch dan izin staf di HUB, sisi Kepatuhan Berbagi Trade di TRADE.
 
 Izin staf yang dipakai modul ini (diberikan per akun oleh Super Admin, lihat HUB): `community.moderate` (antrean laporan, konten dan gambar ditahan, alert manipulasi, banding konten, room saham) dan `community.sanction` (sanksi, cabut sesi, banding sanksi, toleransi nol). Tanpa izin, RPC menolak `403 community_forbidden` (0057).
 
@@ -4516,7 +4515,7 @@ Izin staf yang dipakai modul ini (diberikan per akun oleh Super Admin, lihat HUB
 
 ### 4.8 Kepatuhan (PATUH)
 
-Modul PATUH melayani peran **Kepatuhan** (`compliance`) di Rendezvous Hub. Kepatuhan **mengawasi**, tidak menangani tiket: tidak mengambil, membalas, atau menyelesaikan tiket CS (docs/cs-chat/kepatuhan.md). Cakupannya: Ringkasan, register kasus pengaduan/penipuan, tinjauan, perpanjangan tenggat, transkrip bersidik SHA-256, Jejak Audit, kebijakan tenggat dan retensi, dokumen hukum dengan persetujuan empat mata, karantina bukti dengan legal hold, akses hanya-baca 12 jam ke tiket biasa (0125), serta pengelolaan kebijakan konten (versi, draf, simulasi, empat mata, pemulihan, ambang gambar, kata terlarang + import Excel, masa akun baru, jeda bergabung lagi). Penegakan kebijakan konten di aplikasi ada di modul MOD (4.7); penanganan tiket, penandaan pengaduan/penipuan, dan lapor CS palsu di CS; persetujuan dokumen hukum dari sisi nasabah dan efek jeda bergabung lagi di AKUN; 2FA staf, akun staf, dan saklar aturan persetujuan di HUB; sisi Kepatuhan Berbagi Trade (`/compliance/trade-share`) di TRADE (dijeda); job retensi dan janitor di OPS.
+Modul PATUH melayani peran **Kepatuhan** (`compliance`) di Rendezvous Hub. Kepatuhan **mengawasi**, tidak menangani tiket: tidak mengambil, membalas, atau menyelesaikan tiket CS (docs/cs-chat/kepatuhan.md). Cakupannya: Ringkasan, register kasus pengaduan/penipuan, tinjauan, perpanjangan tenggat, transkrip bersidik SHA-256, Jejak Audit, kebijakan tenggat dan retensi, dokumen hukum dengan persetujuan empat mata, karantina bukti dengan legal hold, akses hanya-baca 12 jam ke tiket biasa (0125), serta pengelolaan kebijakan konten (versi, draf, simulasi, empat mata, pemulihan, ambang gambar, kata terlarang + import Excel, masa akun baru, jeda bergabung lagi). Penegakan kebijakan konten di aplikasi ada di modul MOD (4.7); penanganan tiket, penandaan pengaduan/penipuan, dan lapor CS palsu di CS; persetujuan dokumen hukum dari sisi nasabah dan efek jeda bergabung lagi di AKUN; 2FA staf, akun staf, dan saklar aturan persetujuan di HUB; sisi Kepatuhan Berbagi Trade (`/compliance/trade-share`) di TRADE; job retensi dan janitor di OPS.
 
 Semua RPC Kepatuhan memakai `cs.require_agent`: sesi dicabut `401 session_revoked`, 2FA belum lengkap `401 mfa_required`, bukan akun CS aktif `403 agent_required`, peran kurang `403 role_forbidden`. Semua aksi tercatat di `cs.cs_audit_log`.
 
@@ -5038,7 +5037,7 @@ Rendezvous Hub (repo `rendezvous_hub`, React 19 + TypeScript, dibangun menjadi i
 | `online_user.status` | Ubah status Online ID langsung (wajib alasan, tanpa approval) |
 | `opening_account.send` | Kirim email pembukaan rekening |
 
-Izin Berbagi Trade (`trade_share.review`, `trade_share.manage`, `trade_relay.operate`, kolom `trade_permissions`, 0160) ada di database tetapi disembunyikan di Hub selama `SHOW_TRADE_SHARE = false` (lihat TRADE).
+Izin Berbagi Trade (`trade_share.review`, `trade_share.manage`, kolom `trade_permissions`, 0160; `trade_relay.operate` dihapus di 0221) diberikan di Pengaturan → Akun CS ke peran apa pun dan membuka menu Berbagi Trade; Super Admin selalu punya keduanya (lihat TRADE).
 
 #### FR-HUB-01 Login staf dengan email dan password
 
@@ -5564,7 +5563,7 @@ Modul ini mengatur semua titik temu antara Rendezvous dan sistem OLT. Prinsipnya
 | Deskripsi | Sistem harus memungkinkan Super Admin membuat API key integrasi berizin terbatas yang hanya ditampilkan sekali. |
 | Aktor | Super Admin |
 | Prakondisi | Sesi Super Admin |
-| Proses dan aturan | 1) Nama key 3–80 karakter. <br>2) Izin subset `notify` (Notifikasi per rekening), `notify_broadcast` (Notifikasi massal, wajib disertai `notify`), `bot_post` (Postingan bot, wajib memilih akun resmi aktif). <br>3) Daftar IP/CIDR yang diizinkan (kosong = tanpa batas IP). <br>4) Batas request per menit 1–100000, bawaan 3000 (0101). <br>5) Key berbentuk `oik_` + 32 byte acak base64url; yang disimpan hanya hash SHA-256 dan prefix 8 karakter. <br>6) Diaudit `integration.key_create` tanpa isi key. |
+| Proses dan aturan | 1) Nama key 3–80 karakter. <br>2) Izin subset `notify` (Notifikasi per rekening), `notify_broadcast` (Notifikasi massal, wajib disertai `notify`), `bot_post` (Postingan bot, wajib memilih akun resmi aktif), `order_events` (Berbagi Trade, 0221). <br>3) Daftar IP/CIDR yang diizinkan (kosong = tanpa batas IP). <br>4) Batas request per menit 1–100000, bawaan 3000 (0101). <br>5) Key berbentuk `oik_` + 32 byte acak base64url; yang disimpan hanya hash SHA-256 dan prefix 8 karakter. <br>6) Diaudit `integration.key_create` tanpa isi key. |
 | Keluaran | Key penuh di respons sekali saja beserta tampilan key |
 | Kode error | `400 invalid_name`; `400 invalid_rate_limit`; `400 official_required`; `403 role_forbidden` |
 | Antarmuka | RPC `cs_api.integration_key_create`; Hub: Pengaturan → Integrasi → API Notifikasi → Buat API key |
@@ -5818,11 +5817,11 @@ Modul ini mencakup cara server dipasang, diperbarui, dipantau, dipulihkan, dan d
 | `integration-broadcasts` | tiap 15 detik | — | `private.integration_broadcast_tick()`: mengirim siaran integrasi bertahap | 0086 |
 | `app-notices` | tiap 15 detik | — | `private.app_notice_tick()`: mengirim notifikasi info dari Banner & Popup | 0182 |
 | `social-followed-posts` | tiap 30 detik | — | `private.followed_post_tick()`: notifikasi postingan akun yang diikuti | 0087 |
-| `trade-share-tick` | tiap 30 detik | — | `private.trade_share_tick()`: pengiriman Berbagi Trade (fitur dijeda, job tetap terjadwal) | 0163 |
+| `trade-share-tick` | tiap 30 detik | — | `private.trade_share_tick()`: pengiriman Berbagi Trade | 0163 |
 | `health-evaluate` | `* * * * *` | tiap menit | `private.health_evaluate()`: evaluasi aturan alert | 0064 |
 | `push-maintenance` | `* * * * *` | tiap menit | `private.push_maintenance()`: pemeliharaan antrean push | 0058 |
 | `olt-promote-new-accounts` | `*/15 * * * *` | tiap 15 menit | `private.promote_new_accounts()`: mengakhiri status akun baru sesuai `safety.new_account_days` | 0015 (definisi terakhir 0187) |
-| `trade-share-maintenance` | `*/15 * * * *` | tiap 15 menit | `private.trade_share_maintenance()` (fitur dijeda) | 0164 |
+| `trade-share-maintenance` | `*/15 * * * *` | tiap 15 menit | `private.trade_share_maintenance()`: pemeliharaan Berbagi Trade, termasuk pangkas `private.trade_ingest_daily` > 400 hari | 0164, 0221 |
 | `safety-manipulation` | `*/5 * * * *` | tiap 5 menit | `cs.detect_manipulation()`: deteksi manipulasi saham | 0072 |
 | `social-trending` | `*/5 * * * *` | tiap 5 menit | `private.trending_tick()`: pembaruan trending | 0074 |
 | `cs-waiting-reminder` | `*/5 * * * *` | tiap 5 menit | `cs.remind_waiting_customers()`: pengingat tiket menunggu nasabah | 0136 |
@@ -6299,52 +6298,52 @@ Modul ini mencakup cara server dipasang, diperbarui, dipantau, dipulihkan, dan d
 
 ### 4.12 Berbagi Trade (TRADE)
 
-Berbagi Trade adalah fitur yang memungkinkan nasabah yang disetujui Kepatuhan (trader) membagikan trade yang sudah match di rekeningnya kepada pelanggan, hanya sebagai informasi tanpa order otomatis (docs/berbagi-trade/rencana.md). Fitur ini **DIJEDA sejak 15 November 2026 dan berada di luar lingkup rilis ini**. Kondisinya: flag Hub `SHOW_TRADE_SHARE = false` (`src/lib/nav-config.ts`) menyembunyikan menu Berbagi Trade, Pengaturan → Relay Trade, tab Sistem → Relay Trade, dan izin Berbagi Trade di akun staf; container `trade-relay` dan `dummy-iproxy` hanya ada di profil compose `trade-relay` sehingga `make up` tidak menjalankannya; `Makefile` dan `make.ps1` tidak punya perintah relay apa pun; di cluster `trade-relay` berjalan `replicas: 0`. Kode tetap disimpan: migrasi 0160–0166 (beserta job `trade-share-tick` dan `trade-share-maintenance` yang tetap terjadwal), `services/trade-relay`, kolom `cs.agents.trade_permissions`, dan modul library. Tombol darurat `trade_share.enabled` dan `trade_notify.enabled` bernilai `false`, sehingga aplikasi nasabah tidak menampilkan fitur ini dan tidak ada data trade yang diproses (docs/berbagi-trade/operasional.md). FR di bawah hanya mencatat kemampuan yang dimaksud sebagai pekerjaan masa depan; semuanya berstatus **Ditunda** dan tidak diuji pada rilis ini.
+Berbagi Trade adalah fitur yang memungkinkan nasabah yang disetujui Kepatuhan (trader) membagikan trade yang sudah match di rekeningnya kepada pelanggan, hanya sebagai informasi tanpa order otomatis (docs/berbagi-trade/rencana.md). Fitur ini **aktif sejak 30 November 2026 dengan bawaan mati** (sebelumnya dijeda sejak 15 November 2026). Menu Kepatuhan → Berbagi Trade tampil untuk Super Admin dan staf berizin; tombol darurat `trade_share.enabled` bawaan `false`, sehingga aplikasi nasabah belum menampilkan fitur ini sampai Kepatuhan menyalakannya. Data order dan trade dikirim backend OLT lewat API integrasi (`GET /integration/v1/orders/accounts`, `POST /integration/v1/orders/events`, izin key `order_events`, layanan `integration` 0.5.0, migrasi 0221); server tidak memanggil OLT (docs/integration/aktivitas-order.md). Relay ZeroMQ `services/trade-relay`, simulator `dummy-iproxy`, Hub Relay Trade, izin `trade_relay.operate`, dan notifikasi trade ke pemilik order (`trade_notify.enabled`) dihapus di 0221. Runbook: docs/berbagi-trade/operasional.md.
 
-#### FR-TRADE-01 Pengajuan dan peninjauan trader (Ditunda)
+#### FR-TRADE-01 Pengajuan dan peninjauan trader
 
 | Atribut | Isi |
 |---|---|
-| Deskripsi | Sistem harus memungkinkan nasabah mengajukan diri sebagai trader dan staf Kepatuhan berizin meninjaunya (status: Ditunda). |
+| Deskripsi | Sistem harus memungkinkan nasabah mengajukan diri sebagai trader dan staf Kepatuhan berizin meninjaunya. |
 | Aktor | Nasabah; staf dengan `trade_share.review` atau `trade_share.manage` |
-| Prakondisi | Fitur diaktifkan kembali; dokumen S&K Berbagi Trade dan Pernyataan Risiko Berbagi Trade terbit |
+| Prakondisi | `trade_share.enabled` menyala; dokumen S&K Berbagi Trade dan Pernyataan Risiko Berbagi Trade terbit |
 | Proses dan aturan | 1) Pengajuan dari aplikasi; bawaan hanya profil undangan pilot (`trade_share.pilot_only`), umur profil minimal 30 hari (`trade_share.min_account_age_days`), masa tunggu 30 hari setelah ditolak atau dicabut (0160). <br>2) Staf dapat menyetujui, menolak, menangguhkan, atau mencabut; empat mata opsional (`trade_share.four_eyes`, bawaan `false`). |
 | Keluaran | Status trader tercatat dan diaudit |
 | Kode error | — |
-| Antarmuka | Hub: Kepatuhan → Berbagi Trade (tersembunyi); migrasi 0160, 0164 |
+| Antarmuka | Hub: Kepatuhan → Berbagi Trade (tab Pengajuan, Trader); migrasi 0160, 0164 |
 | Lacak | BR-TRADE |
 
-#### FR-TRADE-02 Langganan pelanggan (Ditunda)
+#### FR-TRADE-02 Langganan pelanggan
 
 | Atribut | Isi |
 |---|---|
-| Deskripsi | Sistem harus memungkinkan nasabah berlangganan notifikasi trade dari trader dengan mode otomatis atau perlu persetujuan trader (status: Ditunda). |
+| Deskripsi | Sistem harus memungkinkan nasabah berlangganan notifikasi trade dari trader dengan mode otomatis atau perlu persetujuan trader. |
 | Aktor | Pelanggan; trader |
-| Prakondisi | Fitur diaktifkan kembali; trader berstatus disetujui |
+| Prakondisi | `trade_share.enabled` menyala; trader berstatus disetujui |
 | Proses dan aturan | 1) Langganan satu arah, bukan grup. <br>2) Maksimal 20 trader per pelanggan (`trade_share.max_subscriptions`); permintaan tak dijawab kedaluwarsa 14 hari (`trade_share.request_expiry_days`) (0160, 0161). |
 | Keluaran | Langganan aktif atau permintaan menunggu |
 | Kode error | — |
 | Antarmuka | Library modul Berbagi Trade (1.28.0); migrasi 0161 |
 | Lacak | BR-TRADE |
 
-#### FR-TRADE-03 Relay pasif dari iProxy OLT (Ditunda)
+#### FR-TRADE-03 Penerimaan order dan trade lewat API integrasi
 
 | Atribut | Isi |
 |---|---|
-| Deskripsi | Sistem harus menerima update order dan trade realtime dari iProxy OLT secara pasif dan hanya-baca untuk rekening trader yang disetujui (status: Ditunda). |
-| Aktor | Layanan `trade-relay`; staf dengan `trade_relay.operate` |
-| Prakondisi | OLT membuka port iProxy untuk server sosial; konfigurasi relay diisi Super Admin di Hub |
-| Proses dan aturan | 1) Relay terhubung seperti proses OLT `clientOrdersRealtimeMME`, menyaring paket order dan trade, lalu meneruskan ke database (0162). <br>2) Pemetaan rekening memakai `private.account_links`. <br>3) Relay bisa disambung ulang atau di-restart dari Hub oleh staf berizin. |
-| Keluaran | Update order dan fill tersimpan di database |
-| Kode error | — |
-| Antarmuka | `services/trade-relay`; Hub: Pengaturan → Integrasi → Relay Trade (tersembunyi) |
+| Deskripsi | Sistem harus menyediakan daftar rekening trader aktif untuk OLT dan menerima event order dan trade rekening itu lewat API integrasi. Server tidak memanggil OLT. |
+| Aktor | Backend OLT dengan API key berizin `order_events` (Hub: **Berbagi Trade**) |
+| Prakondisi | Super Admin membuat API key izin Aktivitas order (`order_events`) dengan IP pengirim OLT dan batas ≥ 120 request per menit |
+| Proses dan aturan | 1) `GET /integration/v1/orders/accounts` mengembalikan `{version, changed, enabled, boards, accounts}`; `ETag` = versi daftar, `If-None-Match` yang sama dijawab `304`. Daftar hanya berisi `cust_id` trader aktif dan kosong selama `trade_share.enabled` mati. Versi naik lewat trigger saat trader, rekening trader, `trade_share.enabled`, atau `trade_share.boards` berubah. Setiap panggilan dicatat sebagai sinkron terakhir (`private.trade_ingest_state.last_sync_at`). <br>2) `POST /integration/v1/orders/events` menerima 1–500 event `order` atau `trade`, boleh `Content-Encoding: gzip`; OLT diharapkan menyaring dengan daftar trader dan mengirim per ≤ 1 detik atau 500 event. <br>3) Setiap event diperiksa ulang: trader aktif, board dibagikan, saham tidak dikecualikan; harga dibuang bila trader menyembunyikan harga atau `trade_share.force_hide_price`. Event lolos diterapkan dengan aturan transisi status order yang sama seperti sebelumnya; kiriman ulang dikenali sehingga tidak ganda. Nomor order dan trade hanya disimpan sebagai hash. <br>4) Hitungan per alasan disimpan harian di `private.trade_ingest_daily` (400 hari). <br>5) Alert `trade_ingest:no_sync`, `trade_ingest:invalid`, `trade_ingest:unfiltered` (0221). |
+| Keluaran | `{received, accepted, duplicate, ignored, dropped, invalid, errors:[{index, error}]}`; status order dan fill tersimpan di database |
+| Kode error | `400 invalid_json`, `400 invalid_events`, `400 invalid_encoding`, `401 missing_key`, `401 invalid_key`, `403 scope_forbidden`, `403 ip_not_allowed`, `413 body_too_large`, `415 unsupported_encoding`, `429 rate_limited`, `503 unavailable`, `503 busy`; per event: `invalid_type`, `invalid_cust_id`, `invalid_order_id`, `invalid_trade_id`, `invalid_traded_at`, `invalid_stock`, `invalid_side`, `invalid_board`, `invalid_price`, `invalid_status`, `invalid_volume`, `invalid_shares`, `invalid_value`, `not_object` |
+| Antarmuka | `services/integration` 0.5.0; RPC `public.integration_order_accounts`, `public.integration_order_events` (service_role); migrasi 0221; docs/integration/aktivitas-order.md |
 | Lacak | BR-TRADE |
 
-#### FR-TRADE-04 Notifikasi aktivitas trade ke pelanggan (Ditunda)
+#### FR-TRADE-04 Notifikasi aktivitas trade ke pelanggan
 
 | Atribut | Isi |
 |---|---|
-| Deskripsi | Sistem harus mengirim satu notifikasi per order trader yang selesai kepada pelanggannya setelah jeda minimum (status: Ditunda). |
+| Deskripsi | Sistem harus mengirim satu notifikasi per order trader yang selesai kepada pelanggannya setelah jeda minimum. |
 | Aktor | Database (job `trade-share-tick`) |
 | Prakondisi | Fitur dan tombol darurat dinyalakan |
 | Proses dan aturan | 1) Beli dan jual selalu dibagikan; harga dan lot tampil bawaan, trader boleh menyembunyikan masing-masing, Kepatuhan bisa memaksa tersembunyi (`trade_share.force_hide_price`, `trade_share.force_hide_lot`). <br>2) Jeda minimum 15 menit (`trade_share.min_delay_minutes`), maksimum pilihan trader 240 menit. <br>3) Batas 50 push per pelanggan per hari (`trade_share.daily_push_cap`); sapuan akhir hari 16.30 WIB untuk order terisi sebagian (0163). |
@@ -6353,17 +6352,17 @@ Berbagi Trade adalah fitur yang memungkinkan nasabah yang disetujui Kepatuhan (t
 | Antarmuka | Cron `trade-share-tick`; migrasi 0163 |
 | Lacak | BR-TRADE |
 
-#### FR-TRADE-05 Tombol darurat dan pemantauan Kepatuhan (Ditunda)
+#### FR-TRADE-05 Tombol darurat dan pemantauan Kepatuhan
 
 | Atribut | Isi |
 |---|---|
-| Deskripsi | Sistem harus menyediakan tombol darurat yang mematikan seluruh fitur seketika beserta pemantauan Kepatuhan (status: Ditunda). |
+| Deskripsi | Sistem harus menyediakan tombol darurat yang mematikan seluruh fitur seketika beserta pemantauan Kepatuhan. |
 | Aktor | Staf Kepatuhan dengan `trade_share.manage`; Super Admin |
-| Prakondisi | Fitur diaktifkan kembali |
-| Proses dan aturan | 1) `trade_share.enabled` mati: UI di library tersembunyi dan tidak ada data trade yang diproses. <br>2) `trade_notify.enabled` mengatur push trade match milik nasabah sendiri lewat relay. <br>3) Trader dengan pelanggan aktif ≥ 1000 masuk daftar tinjauan (`trade_share.review_subscriber_threshold`, 0160); status order, aktivitas, dan job pengiriman disimpan 30 hari (`trade_share.retention_days`, 0163); pemantauan dan pemeliharaan di 0164. |
+| Prakondisi | — |
+| Proses dan aturan | 1) `trade_share.enabled` mati (bawaan): UI di library tersembunyi, daftar trader untuk OLT kosong, event baru dibuang, dan order yang belum dilaporkan dibatalkan. <br>2) Dasbor (`cs_api.trade_share_dashboard`, 0221) memuat bagian `ingest`: jumlah rekening yang disinkronkan, versi daftar, sinkron dan batch terakhir, hitungan event hari ini, dan alert `trade_ingest:*`; Hub menampilkannya sebagai kartu **Data dari OLT**. <br>3) Trader dengan pelanggan aktif ≥ 1000 masuk daftar tinjauan (`trade_share.review_subscriber_threshold`, 0160); status order, aktivitas, dan job pengiriman disimpan 30 hari (`trade_share.retention_days`, 0163); pemantauan dan pemeliharaan di 0164. |
 | Keluaran | Fitur mati atau hidup tanpa rilis ulang aplikasi |
 | Kode error | — |
-| Antarmuka | Hub: Kepatuhan → Berbagi Trade (tersembunyi); cron `trade-share-maintenance` |
+| Antarmuka | Hub: Kepatuhan → Berbagi Trade (tab Pemantauan, Daftar, Pengaturan); cron `trade-share-maintenance` |
 | Lacak | BR-TRADE |
 
 ## 5. Kebutuhan antarmuka eksternal
@@ -6414,7 +6413,7 @@ API publik utama (diekspor dari `lib/rendezvous_community.dart`):
 | Moderasi dari sisi pengguna | `CommunityAppeals`, `openCommunityAppeals`, `showCommunityAppealDialog`, `RoomModerationBanner`, `RoomModeratorBadge` | Banding, status sanksi, slow mode/pin room saham | MOD |
 | Analitik | `trackOrderTap()`, `CommunityAnalytics` | Mencatat perpindahan dari komunitas ke layar order | KOM |
 | Repository | `RendezvousCommunity.instance.feed`, `chat`, `comments`, `polls`, `profiles`, `stocks`, `notifications`, `support`, `help`, `groups`, dll. | API tanpa UI bawaan untuk host yang membangun UI sendiri | semua |
-| Berbagi Trade (dijeda) | `CommunityTradeShareGate`, `openCommunityTradeShare`, `CommunityTradeSharePage`, dll. | Tersembunyi otomatis karena `trade_share.enabled` mati; di luar lingkup rilis ini | TRADE |
+| Berbagi Trade | `CommunityTradeShareGate`, `openCommunityTradeShare`, `CommunityTradeSharePage`, dll. | Tersembunyi otomatis selama `trade_share.enabled` mati (bawaan) | TRADE |
 
 #### 5.1.2 Rendezvous Hub (web staf)
 
@@ -6458,7 +6457,7 @@ Menu bar atas, rute, dan peran yang melihatnya:
 | | `/compliance/evidence` | **Bukti** | Kepatuhan; Super Admin hanya-baca lewat Ctrl K | router.tsx |
 | **Pengaturan** | `/settings` | Grup **Layanan CS**: **Akun CS**, **Quick reply**, **Label tiket**, **Jam layanan & libur**, **Pesan otomatis**, **Lampiran chat CS**, **Penugasan, tiket & alert**, **Status layanan / gangguan**, **Survei kepuasan**. Grup **Persetujuan**: **Aturan empat mata**. Grup **Integrasi**: **Integrasi API Nasabah**, **Integrasi aplikasi**, **API Notifikasi**, **Push notification**. Grup **Sistem**: **Keamanan login**, **Kesehatan sistem** (tab **Peta layanan**, **Status**, **Restart otomatis**), **Backup**, **Alert** | Super Admin | settings/types.ts `settingsGroups`, system/types.ts, i18n `settings` |
 
-Menu tersembunyi pada rilis ini: **Berbagi Trade** (`/compliance/trade-share`) dan **Relay Trade** (`/system`, bagian Pengaturan `tradeRelay`) karena `SHOW_TRADE_SHARE = false`; menu **Kesehatan sistem** tersendiri di bar atas karena `SHOW_SYSTEM_HEALTH_NAV = false` (kesehatan sistem dibuka dari Pengaturan) (src/lib/nav-config.ts). Rute lama `/analytics`, `/app`, `/compliance/words`, dan tab lama `/features?tab=features|stream` dialihkan otomatis (router.tsx). Rute `/__perf` hanya di luar produksi.
+Menu tersembunyi pada rilis ini: menu **Kesehatan sistem** tersendiri di bar atas karena `SHOW_SYSTEM_HEALTH_NAV = false` (kesehatan sistem dibuka dari Pengaturan) (src/lib/nav-config.ts). Rute lama `/analytics`, `/app`, `/compliance/words`, dan tab lama `/features?tab=features|stream` dialihkan otomatis (router.tsx). Rute `/__perf` hanya di luar produksi.
 
 ### 5.2 Antarmuka perangkat lunak
 
@@ -6537,6 +6536,7 @@ RPC dipanggil lewat `POST /rest/v1/rpc/<fungsi>` dengan `apikey` + `Authorizatio
 | HUB | `cs_api.service_create_agent` | Membuat baris agen untuk akun GoTrue baru | Layanan (edge function `cs-admin`) | 0035 |
 | HUB | `cs_api.admin_set_kill_switch`, `admin_set_feature_flag`, `admin_set_min_version`, `admin_set_feed_filter_enabled` | Fitur & versi, Tab Stream | Staf (Super Admin, Fitur & Banner) | 0121, 0121, 0121, 0180 |
 | HUB | `cs_api.community_save_post`, `community_review_post`, `community_save_account`, `community_save_instrument`, `admin_analytics` | Postingan resmi, akun resmi, indeks, analitik | Staf | 0150, 0057, 0058, 0150, 0078 |
+| TRADE | `public.integration_order_accounts`, `integration_order_events` | Daftar trader untuk OLT dan penerimaan event order/trade Berbagi Trade | Layanan (integration) | 0221, 0221 |
 | INT | `public.integration_authenticate`, `integration_notify`, `integration_bot_post`, `set_olt_account_links` | API integrasi OLT dan tautan rekening dari klaim `accounts` | Layanan (integration, auth-bridge) | 0068, 0171, 0068, 0128 |
 | INT | `cs_api.integration_key_create`, `integration_stats`, `app_integration_overview`, `ticket_customer_login` | API key, statistik, status integrasi aplikasi, LoginId nasabah tiket | Staf (Super Admin; `ticket_customer_login` untuk CS) | 0101, 0086, 0114, 0141 |
 | INT | `cs_api.nasabah_access`, `nasabah_is_super_admin`, `nasabah_save_integration` | Izin Akun Nasabah dengan cek `aal`, simpan alamat csAdmin | Layanan (nasabah-gateway) | 0186, 0186, 0055 |
@@ -6594,9 +6594,9 @@ Batas ukuran per bucket di media: `avatars` 2 MiB, `attachments` 5 MiB (room cha
 
 | Item | Ketentuan | Sumber |
 |---|---|---|
-| Endpoint | `POST /integration/v1/notify/messages` (notifikasi transaksi per `cust_id`, per `olt_user_id`, atau siaran) dan `POST /integration/v1/bot/posts` (postingan bot akun resmi). Metode lain `405`, path lain `404` | docs/integration/README.md, services/integration/README.md |
+| Endpoint | `POST /integration/v1/notify/messages` (notifikasi transaksi per `cust_id`, per `olt_user_id`, atau siaran) dan `POST /integration/v1/bot/posts` (postingan bot akun resmi), serta `GET /integration/v1/orders/accounts` dan `POST /integration/v1/orders/events` (Berbagi Trade, FR-TRADE-03). Body POST boleh `Content-Encoding: gzip` (ukuran setelah dibuka tetap dibatasi). Metode lain `405`, path lain `404` | docs/integration/README.md, services/integration/README.md |
 | Header | `apikey: <ANON_KEY>`, `Authorization: Bearer <API key integrasi>` (awalan `oik_`, hanya ditampilkan sekali saat dibuat; yang disimpan hanya hash SHA-256), `Content-Type: application/json`, opsional `X-Request-Id` (`[A-Za-z0-9._-]{1,64}`) | docs/integration/README.md |
-| Izin (scope) | `notify`, `notify_broadcast` (wajib disertai `notify`, untuk target `olt_user_ids`, `audience: all`, `audience: stock_watchers`), `bot_post` (terikat satu akun resmi) | docs/integration/README.md |
+| Izin (scope) | `notify`, `notify_broadcast` (wajib disertai `notify`, untuk target `olt_user_ids`, `audience: all`, `audience: stock_watchers`), `bot_post` (terikat satu akun resmi), `order_events` (Berbagi Trade) | docs/integration/README.md |
 | Batch | Maks 500 pesan atau 50 postingan per request, body maks 2 MiB | docs/integration/README.md |
 | Rate limit | `rate_limit_per_minute` per key, bawaan 3000 sejak 0101 (rentang 1–100000), dihitung per instance; > `AUTH_FAILURES_PER_MINUTE` (bawaan 30) key salah per IP → `429 too_many_auth_failures`; postingan bot `integration.bot_posts_per_hour` (bawaan 30) per key; siaran non-`important` maks `integration.broadcast_daily_cap` (bawaan 3) per nasabah per hari WIB | 0101, services/integration/README.md, docs/integration/README.md |
 | IP | Maks 20 alamat IP/CIDR per key (`allowed_cidrs`); di luar daftar → `403 ip_not_allowed` | 0068, docs/integration/README.md |
@@ -6740,14 +6740,14 @@ Kedua skema tidak berisi tabel. `cs_api` berisi fungsi RPC untuk Hub dan RPC cha
 | Operasional | `service_instances`, `health_*` (`health_checks`, `health_probes`, `health_disks`, `health_meta`, `health_alerts`, `health_metric_sources`, `health_metric_samples`, `health_report_misses`), `alert_channels`, `alert_deliveries`, `healer_state`, `healer_events`, `system_nodes`, `backup_config`, `backup_requests`, `backup_runs`, `backup_state`, `storage_cleanup_queue`, `link_preview_queue`, `link_preview_image_scores` | Heartbeat layanan, kesehatan sistem, alert, restart otomatis, peta layanan, backup, antrean pembersihan file dan link preview | 0015, 0064, 0065, 0080, 0094, 0104, 0113, 0168 |
 | Admin lama | `admin_users`, `admin_room_scopes`, `admin_audit_log`, `personal_data_access_log` | Admin moderasi lama (0013), audit, log akses data pribadi | 0013 |
 | Tamu | `guest_pepper` | Pepper untuk hash pengaduan tamu | 0140 |
-| Berbagi Trade (dijeda) | `trade_*` (17 tabel) | Data fitur Berbagi Trade; tetap terpasang tetapi tidak dipakai rilis ini | 0160–0164 |
+| Berbagi Trade | `trade_*` (tabel `private.trade_*`, termasuk `trade_ingest_state` dan `trade_ingest_daily`) | Data fitur Berbagi Trade (bawaan mati). Tabel relay `trade_relay_config`, `trade_relay_status`, `trade_notify_receipts` dihapus dan `trade_relay_daily` menjadi `trade_ingest_daily` di 0221 | 0160–0164, 0221 |
 
 #### 6.1.5 Skema `olt_internal` dan `vault`
 
 | Skema | Entitas | Isi | Sumber |
 |---|---|---|---|
 | `olt_internal` | `schema_migrations` (`version`, `checksum`, `applied_at`) | Catatan migrasi terpasang; file yang berubah setelah terpasang ditolak. Dibuat skrip migrate, bukan migrasi | scripts/migrate.sh |
-| `vault` | `vault.secrets` (dibaca lewat `vault.decrypted_secrets`) | Rahasia terenkripsi yang dikelola dari Hub: `push.firebase_service_account`, `alerts.telegram_bot_token`, `alerts.smtp_password`, `backup.s3_secret_access_key`, `backup.restic_password`, serta `trade_relay.aes_key`/`aes_iv` (dijeda). Kunci enkripsi Vault ada di volume `db-config`, bukan di dump database; pemulihan rahasia diatur 0067 | 0059, 0064, 0065, 0067, 0162, docs/push/README.md |
+| `vault` | `vault.secrets` (dibaca lewat `vault.decrypted_secrets`) | Rahasia terenkripsi yang dikelola dari Hub: `push.firebase_service_account`, `alerts.telegram_bot_token`, `alerts.smtp_password`, `backup.s3_secret_access_key`, `backup.restic_password` (`trade_relay.aes_key`/`aes_iv` milik relay lama dihapus 0221). Kunci enkripsi Vault ada di volume `db-config`, bukan di dump database; pemulihan rahasia diatur 0067 | 0059, 0064, 0065, 0067, 0221, docs/push/README.md |
 
 ### 6.2 Bucket penyimpanan
 
@@ -7071,7 +7071,7 @@ Verifikasi: tes `164_staff_login_security_test.sql`, `023_cs_supervisor_admin_te
 | `edge` | `internal`, subnet tetap `EDGE_SUBNET` (bawaan `10.250.250.0/24`) | Traefik ↔ Kong, cs-console, nasabah-gateway. Kong hanya mempercayai `X-Forwarded-For` dari subnet ini |
 | `app` | `internal` | Kong ↔ PostgREST, Storage, Realtime, layanan Go |
 | `data` | `internal` | Postgres, PgBouncer, Valkey dan kliennya |
-| `egress` | akses keluar | Traefik (Let's Encrypt), Edge Functions (impor Deno pertama), notifier (FCM), sentinel (Telegram/SMTP), link-preview (halaman yang dipratinjau), backup (S3), clamav (`database.clamav.net`), nasabah-gateway (csAdmin di LAN), trade-relay (dijeda) |
+| `egress` | akses keluar | Traefik (Let's Encrypt), Edge Functions (impor Deno pertama), notifier (FCM), sentinel (Telegram/SMTP), link-preview (halaman yang dipratinjau), backup (S3), clamav (`database.clamav.net`), nasabah-gateway (csAdmin di LAN) |
 | tanpa network | `network_mode: none` | healer |
 
 Sumber: `docker/compose.yml` (networks dan service). auth-bridge, media, classifier, janitor, dan integration tidak tersambung ke `egress`.
@@ -7321,8 +7321,7 @@ Diurutkan per kelompok. "Migrasi" = migrasi yang membuat kunci, diikuti migrasi 
 | `health.rest_pool_waiting_warn` | `1` | Request yang menunggu koneksi saat pool PostgREST kosong (available 0, sampel terakhir) yang memicu peringatan | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0104 |
 | `health.room_preview_lag_critical_seconds` | `300` | Umur antrean pratinjau room (chat-room-preview, detik) yang memicu alert kritis | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0104 |
 | `health.room_preview_lag_warn_seconds` | `60` | Umur antrean pratinjau room (chat-room-preview, detik) yang memicu peringatan | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0104 |
-| `health.trade_relay_silent_minutes` | `30` | Relay trade dianggap diam bila tidak ada paket realtime selama sekian menit di jam bursa | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0164 |
-| `health.trade_relay_stale_seconds` | `120` | Relay trade dianggap mati bila tidak melapor selama sekian detik | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0164 |
+| `health.trade_ingest_sync_minutes` | `10` | OLT dianggap berhenti menyinkronkan daftar trader Berbagi Trade bila tidak memanggil `GET /integration/v1/orders/accounts` selama sekian menit di jam bursa (alert `trade_ingest:no_sync`) | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0221 |
 | `banners.events_retention_days` | `180` (default di kode, tidak di-seed) | Masa simpan event banner/popup (hari) | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0119, 0183 |
 
 Catatan:
@@ -7333,7 +7332,7 @@ Catatan:
 
 ### 9.2 Kunci `cs.cs_settings`
 
-Tidak termasuk 18 kunci `trade_share.*` dan `trade_notify.enabled` milik Berbagi Trade yang dijeda (`0160`–`0163`; bawaan `trade_share.enabled = false`, `trade_notify.enabled = false`).
+Tidak termasuk 18 kunci `trade_share.*` milik Berbagi Trade (`0160`–`0163`; bawaan `trade_share.enabled = false`), yang diatur di Hub → Berbagi Trade → Pengaturan (4.12). `trade_notify.enabled` dihapus di 0221.
 
 | Kunci | Default | Arti | Dikelola di | Migrasi |
 |---|---|---|---|---|
@@ -7508,8 +7507,7 @@ Sumber: `docker/.env.example`, default di `docker/compose*.yml`, dan `docs/pandu
 | `HEALER_NODES_FILE` / `HEALER_NODES_SECONDS` | `/var/lib/olt-healer/nodes.json` / `10` | Daftar container untuk Peta layanan (kosong = mati) |
 | `CSADMIN_TIMEOUT` | `15s` | Timeout nasabah-gateway ke csAdmin |
 | `DASHBOARD_USERNAME`, `STUDIO_DEFAULT_ORGANIZATION`, `STUDIO_DEFAULT_PROJECT` | `supabase`, `Rendezvous`, `OLT Social` | Studio (password di Docker secret) |
-| `TRADE_RELAY_*` | lihat contoh | Relay Berbagi Trade (dijeda) |
-| `DUMMY_OLT_*`, `DUMMY_IPROXY_*` | lihat contoh | Khusus dev (OLT dummy); `DUMMY_OLT_SECRET` adalah nilai dev, bukan rahasia produksi, dan tidak dikutip di sini |
+| `DUMMY_OLT_*` | lihat contoh | Khusus dev (OLT dummy); `DUMMY_OLT_SECRET` adalah nilai dev, bukan rahasia produksi, dan tidak dikutip di sini |
 
 `check-config` (`make up`) menolak `.env` yang hilang, secret yang kosong, nilai `CHANGE_ME`, `PROXY_DOMAIN`/`ACME_EMAIL` kosong di profil non-dev, serta `AUTH_BRIDGE_RATE_LIMIT_PER_MINUTE` atau `EDGE_WS_PER_IP` < 1.000 di profil single/cluster (`Makefile`). `OLT_JWT_LEEWAY` (30 dtk) adalah default auth-bridge dan tidak diteruskan dari `.env` oleh compose.
 
@@ -7529,7 +7527,7 @@ Semua dikelola Super Admin (kecuali disebut), tidak ada nilainya di `docker/.env
 | Keamanan login staf (peran wajib 2FA, batas password salah, lama kunci) | Pengaturan → Sistem → Keamanan login | `cs.cs_settings` `security.*` | `setting.update`; peristiwa `security.login_locked`, `security.login_unlocked`, `security.mfa_reset` | `0186` |
 | Lampiran chat CS (format, ukuran, durasi) | Pengaturan → Lampiran chat CS | `cs.cs_settings` `attachments.cs` | `attachments.policy` | `0131`, `0138` |
 
-Di luar Hub (sengaja): JWKS OLT (`docker/secrets/olt_jwks`, siapa pun yang bisa menggantinya bisa membuat token atas nama nasabah), `jwt_secret` dan kunci turunannya, password database, dan rahasia infrastruktur lain (8.6). Relay Berbagi Trade (alamat iProxy, kunci AES di Vault) dijeda dan di luar lingkup rilis ini.
+Di luar Hub (sengaja): JWKS OLT (`docker/secrets/olt_jwks`, siapa pun yang bisa menggantinya bisa membuat token atas nama nasabah), `jwt_secret` dan kunci turunannya, password database, dan rahasia infrastruktur lain (8.6).
 
 ## 10. Verifikasi dan kriteria penerimaan
 
@@ -7575,7 +7573,7 @@ Sebuah modul diterima bila semua kriteria berikut lulus di staging pada commit y
 | HUB | 1) Login email + password ≥ 12; Super Admin tanpa kode 2FA ditolak `401 mfa_required`; akun dikunci setelah 5 kali password salah selama 15 menit. 2) Dua akun di dua tab tidak saling memutus sesi atau realtime. 3) Pengaturan di luar `cs.admin_editable` ditolak `403 setting_locked`; nilai tidak sah `400 invalid_setting`. 4) Peran dan izin membatasi menu dan RPC (`cs_agent`, `cs_super_admin`, `compliance`, `community`, `product`, `cs_content`). 5) Kontras WCAG AA terang/gelap, tata letak 3 resolusi, bundle awal ≤ 300 KB gzip | tes `023_cs_supervisor_admin_test.sql`, `027_cs_super_admin_test.sql`, `039_cs_community_test.sql`, `096_agent_self_service_test.sql`, `101_product_role_test.sql`, `106_content_role_test.sql`, `164_staff_login_security_test.sql`; `make test-cs-console`; E2E `auth`, `multi-tab`, `super-admin`, `a11y`, `layout`, `visual` |
 | INT | 1) Kontrak token sosial (8.1) dan heartbeat auth-bridge tampil di Integrasi aplikasi; `kid` `dev-` memicu peringatan. 2) `/integration/v1`: key tanpa/salah ditolak, CIDR dan scope ditegakkan, key baru 3.000/menit, kiriman ulang dengan id sama tidak dobel, notifikasi per `cust_id` sampai ke pemilik rekening dari klaim `accounts` (maks `accounts.max_per_customer`). 3) Akun Nasabah: hanya rute `/online/*` yang diizinkan, izin per akun CS, Super Admin wajib `aal2`, aksi tulis tercatat. 4) Data saham tetap milik OLT (server hanya menyimpan kode sebagai label) | tes `032_cs_nasabah_access_test.sql`, `035_cs_nasabah_integration_test.sql`, `048_integration_test.sql`, `081_integration_rate_default_test.sql`, `094_app_integration_overview_test.sql`, `095_auth_bridge_expected_test.sql`, `108_account_limit_setting_test.sql`, `148_notify_olt_user_target_test.sql`; `make load-integration`, `make smoke-dummy`, `make test-integration`, `make test-nasabah-gateway` |
 | OPS | 1) `make up PROFILE=single` sehat; `migrate` dan `volume-init` Exited 0. 2) Kesehatan sistem membuka dan menutup alert sesuai ambang; laporan sentinel yang hilang terdeteksi; Peta layanan terbarui. 3) Healer me-restart layanan unhealthy dengan batas dan menyerah dengan alert. 4) Backup penuh, kiriman WAL, dan uji restore berhasil; folder lokal berfungsi; rahasia Vault bisa dipulihkan. 5) Janitor membersihkan file akun terhapus. 6) Fungsi DB lolos pemindai `safeupdate`. 7) Semua eksperimen chaos pulih sendiri | tes `042_storage_cleanup_test.sql`, `045_system_health_test.sql`, `046_backups_test.sql`, `047_vault_secret_recovery_test.sql`, `084_health_metrics_test.sql`, `088_health_alert_latency_test.sql`, `091_trending_job_lock_test.sql`, `092_backup_local_destination_test.sql`, `093_healer_test.sql`, `112_media_scanner_health_test.sql`, `145_system_nodes_test.sql`, `153_functions_safeupdate_test.sql`; `make chaos-test`, `make test-sentinel`, `make test-healer`, `make test-backup`, `make test-janitor` |
-| TRADE | Di luar lingkup rilis ini (DIJEDA, `SHOW_TRADE_SHARE=false`, `trade-relay` tidak dijalankan). Kriteria saat ini hanya: tes yang ada tetap lulus dan menu tidak tampil untuk staf tanpa izin | tes `137_trade_share_core_test.sql` s.d. `144_trade_share_hidden_prefs_test.sql`; E2E `trade-share.spec.ts` |
+| TRADE | Bawaan mati. Tes yang ada lulus; menu tidak tampil untuk staf tanpa izin; `GET /orders/accounts` hanya berisi trader aktif dan kosong saat fitur mati; event non-trader, board atau saham dikecualikan dibuang tanpa disimpan; kiriman ulang tidak ganda; key tanpa `order_events` ditolak | tes `137_trade_share_core_test.sql` s.d. `144_trade_share_hidden_prefs_test.sql` (139 kini `139_trade_ingest_test.sql`), `197_order_events_api_test.sql`; tes Go `services/integration`; E2E `trade-share.spec.ts` |
 
 Kriteria lintas modul: `make test-security` 0 temuan; `make scan-deps STRICT=1` tanpa temuan penghalang untuk image kita; `make test-db` lulus penuh; target NFR bagian 7 terpenuhi di server produksi yang diukur dengan `make load-test P=step`.
 
@@ -8059,11 +8057,11 @@ Daftar lengkap FR dan lacaknya:
 | FR-OPS-33 | Pemindaian antivirus fail-closed | BR-OPS |
 | FR-OPS-34 | Layanan klasifikasi gambar (classifier) | BR-OPS |
 | FR-OPS-35 | Layanan pratinjau tautan aman SSRF | BR-OPS |
-| FR-TRADE-01 | Pengajuan dan peninjauan trader (Ditunda) | BR-TRADE |
-| FR-TRADE-02 | Langganan pelanggan (Ditunda) | BR-TRADE |
-| FR-TRADE-03 | Relay pasif dari iProxy OLT (Ditunda) | BR-TRADE |
-| FR-TRADE-04 | Notifikasi aktivitas trade ke pelanggan (Ditunda) | BR-TRADE |
-| FR-TRADE-05 | Tombol darurat dan pemantauan Kepatuhan (Ditunda) | BR-TRADE |
+| FR-TRADE-01 | Pengajuan dan peninjauan trader | BR-TRADE |
+| FR-TRADE-02 | Langganan pelanggan | BR-TRADE |
+| FR-TRADE-03 | Penerimaan order dan trade lewat API integrasi | BR-TRADE |
+| FR-TRADE-04 | Notifikasi aktivitas trade ke pelanggan | BR-TRADE |
+| FR-TRADE-05 | Tombol darurat dan pemantauan Kepatuhan | BR-TRADE |
 
 Kebutuhan non-fungsional (bagian 7) berlaku lintas modul:
 
@@ -8097,7 +8095,7 @@ Katalog dibuat otomatis dengan skrip yang memindai semua panggilan `private.api_
 - **Arti singkat** diambil dari teks `detail` pada migrasi terbaru yang memakai kode itu (dipendekkan; `N` = angka dari pengaturan). Awalan "Mis." berarti kode yang sama dipakai di beberapa konteks dengan teks berbeda; yang ditampilkan adalah salah satu contohnya.
 - **Migrasi** = migrasi pertama–terakhir yang memuat panggilan dengan pasangan itu.
 - Tanda **(historis: tidak lagi dipakai fungsi aktif)** berarti kode itu tidak lagi ada di definisi terbaru fungsi mana pun yang masih hidup (fungsinya sudah diganti, di-drop, atau skemanya dihapus, mis. skema `care`/`care_api` yang dihapus 0026, atau alur sesi CS lama 0028–0031). Kode ini tidak akan dikirim server saat ini, tetapi dicantumkan demi kelengkapan.
-- Tanda **(TRADE, dijeda)** berarti kode hanya dipakai fitur Berbagi Trade (0160–0167) yang dijeda pada rilis ini.
+- Tanda **(TRADE)** berarti kode hanya dipakai fitur Berbagi Trade (0160–0167, 0221; bawaan mati).
 
 Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 283, 401 = 5, 403 = 64, 404 = 61, 409 = 112, 422 = 16, 429 = 4, 500 = 1, 503 = 1. Sebanyak 60 pasangan bertanda historis dan 37 bertanda TRADE.
 
@@ -8105,8 +8103,8 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 
 | Status | Kode `message` | Arti singkat | Migrasi |
 |---|---|---|---|
-| 400 | `account_not_eligible` | Rekening tidak memenuhi syarat Berbagi Trade (detail = daftar rekening) (TRADE, dijeda) | 0160 |
-| 400 | `accounts_required` | Pilih minimal satu rekening (TRADE, dijeda) | 0160 |
+| 400 | `account_not_eligible` | Rekening tidak memenuhi syarat Berbagi Trade (detail = daftar rekening) (TRADE) | 0160 |
+| 400 | `accounts_required` | Pilih minimal satu rekening (TRADE) | 0160 |
 | 400 | `appeal_window_closed` | Batas waktu pengajuan banding sudah lewat | 0071 |
 | 400 | `attachment_missing` | File lampiran tidak ditemukan, unggah ulang | 0188 |
 | 400 | `attachment_not_allowed` | Mis. chat ini hanya menerima gambar (JPEG, PNG, WebP, GIF) | 0053–0138 |
@@ -8139,9 +8137,6 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 400 | `intake_required` | Pertanyaan awal topik wajib dijawab | 0134 |
 | 400 | `invalid_accounts` | Mis. accounts harus berupa array | 0068–0128 |
 | 400 | `invalid_action` | Mis. perintah harus reconnect atau restart | 0013–0162 |
-| 400 | `invalid_aes_iv` | Mis. IV harus 16 karakter ASCII untuk mode CBC (TRADE, dijeda) | 0162 |
-| 400 | `invalid_aes_key` | Kunci harus 16, 24, atau 32 karakter ASCII (TRADE, dijeda) | 0162 |
-| 400 | `invalid_aes_mode` | Mode harus ecb atau cbc (TRADE, dijeda) | 0162 |
 | 400 | `invalid_alert_channel` | Kanal harus telegram atau email | 0064 |
 | 400 | `invalid_alert_label` | Label 1–40 karakter | 0064 |
 | 400 | `invalid_alert_report` | Hasil harus berupa array | 0064 |
@@ -8179,11 +8174,11 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 400 | `invalid_csadmin_url` | Mis. alamat API Nasabah wajib diisi | 0050–0055 |
 | 400 | `invalid_cta` | Mis. label tombol maksimal 24 karakter | 0119–0184 |
 | 400 | `invalid_cursor` | Mis. cursor tidak valid | 0003–0155 |
-| 400 | `invalid_cust_id` | Nomor rekening tidak valid (TRADE, dijeda) | 0160 |
+| 400 | `invalid_cust_id` | Nomor rekening tidak valid (TRADE) | 0160 |
 | 400 | `invalid_customer_replies` | Mis. maksimal 6 saran balasan | 0134 |
 | 400 | `invalid_day` | Tanggal wajib diisi | 0035 |
 | 400 | `invalid_decision` | Mis. keputusan tidak dikenal | 0071–0160 |
-| 400 | `invalid_delay` | Jeda di luar rentang menit yang diizinkan (TRADE, dijeda) | 0160 |
+| 400 | `invalid_delay` | Jeda di luar rentang menit yang diizinkan (TRADE) | 0160 |
 | 400 | `invalid_description` | Mis. deskripsi grup maksimal 500 karakter | 0023–0146 |
 | 400 | `invalid_details` | Detail audit Nasabah harus objek maksimal 4 KB | 0044 |
 | 400 | `invalid_display` | Tampilan banner: strip atau popup | 0119–0184 |
@@ -8195,7 +8190,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 400 | `invalid_email_address` | Alamat email tidak valid (maks 10 penerima) | 0064 |
 | 400 | `invalid_emoji` | Reaksi harus salah satu emoji yang diizinkan | 0075 |
 | 400 | `invalid_event` | Mis. event harus impression, click, atau dismiss | 0088–0185 |
-| 400 | `invalid_events` | Event harus berupa array | 0078–0085 |
+| 400 | `invalid_events` | Event harus berupa array; untuk `integration_order_events`: array berisi 1–500 event (TRADE) | 0078–0085, 0221 |
 | 400 | `invalid_explanation` | Penjelasan 10–2000 karakter (historis: tidak lagi dipakai fungsi aktif) | 0023 |
 | 400 | `invalid_feedback` | Mis. pilih membantu atau tidak | 0129 |
 | 400 | `invalid_field` | Mis. field tidak bisa dibuka (historis: tidak lagi dipakai fungsi aktif) | 0023–0033 |
@@ -8217,7 +8212,6 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 400 | `invalid_help_link` | Tautan bantuan harus https ke situs bantuan resmi | 0029–0127 |
 | 400 | `invalid_hold` | Pilih pasang atau lepas legal hold | 0095 |
 | 400 | `invalid_icon` | Mis. ikon tidak dikenal | 0127–0129 |
-| 400 | `invalid_identity` | Identity 3–63 karakter huruf, angka, titik, garis bawah, atau strip (TRADE, dijeda) | 0162 |
 | 400 | `invalid_image` | Mis. gambar hanya untuk banner popup | 0119–0184 |
 | 400 | `invalid_image_ratio` | Rasio gambar: portrait (4:5) atau square (1:1) | 0183–0184 |
 | 400 | `invalid_image_thresholds` | Ambang klasifikasi gambar tidak valid | 0079 |
@@ -8232,7 +8226,6 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 400 | `invalid_instrument_order` | Urutan harus memuat setiap instrumen tepat satu kali | 0150 |
 | 400 | `invalid_intake` | Mis. maksimal 8 pertanyaan awal | 0134 |
 | 400 | `invalid_intake_answers` | Mis. jawaban pertanyaan awal harus objek | 0134 |
-| 400 | `invalid_iproxy_addr` | Mis. alamat harus berbentuk tcp://host:port (TRADE, dijeda) | 0162 |
 | 400 | `invalid_keywords` | Maksimal 20 kata kunci, masing-masing 40 karakter | 0129–0188 |
 | 400 | `invalid_kill_switch` | Status fitur komunitas wajib diisi | 0077–0121 |
 | 400 | `invalid_kind` | Mis. jenis harus postingan atau pengumuman | 0013–0150 |
@@ -8315,7 +8308,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 400 | `invalid_stocks` | Maksimal 10 kode saham dengan format valid | 0090–0150 |
 | 400 | `invalid_style` | Gaya topik harus normal atau danger | 0127 |
 | 400 | `invalid_subject` | Judul 3–200 karakter (historis: tidak lagi dipakai fungsi aktif) | 0023 |
-| 400 | `invalid_subscribe_mode` | Mode langganan tidak dikenal (TRADE, dijeda) | 0160 |
+| 400 | `invalid_subscribe_mode` | Mode langganan tidak dikenal (TRADE) | 0160 |
 | 400 | `invalid_surface` | Tempat: post, comment, stock, group, atau direct | 0069–0176 |
 | 400 | `invalid_survey` | Mis. pertanyaan 5–120 karakter dalam dua bahasa | 0135 |
 | 400 | `invalid_tags` | Maksimal 10 tag, huruf kecil/angka/-/_ | 0029–0038 |
@@ -8342,7 +8335,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 400 | `invalid_window` | window harus 24h atau 7d | 0073–0143 |
 | 400 | `invalid_worker` | Nama worker wajib diisi (historis: tidak lagi dipakai fungsi aktif) | 0023 |
 | 400 | `legal_effective_past` | Tanggal berlaku tidak boleh di masa lalu | 0062 |
-| 400 | `legal_kind_not_global` | Dokumen Berbagi Trade hanya disetujui di alur Berbagi Trade (TRADE, dijeda) | 0165 |
+| 400 | `legal_kind_not_global` | Dokumen Berbagi Trade hanya disetujui di alur Berbagi Trade (TRADE) | 0165 |
 | 400 | `legal_note_required` | Tulis alasan penolakan (5–1.000 karakter) | 0062 |
 | 400 | `missing_source` | Sertakan notification_id, campaign_id, atau broadcast_id | 0088 |
 | 400 | `no_official_account` | Belum ada akun resmi aktif untuk mengirim notifikasi. Buat akun resmi di Komunitas → Akun resmi, atau matikan … (historis: tidak lagi dipakai fungsi aktif) | 0180 |
@@ -8372,7 +8365,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 400 | `summary_required` | Tulis ringkasan singkat penyelesaian (5–500 karakter) | 0032–0038 |
 | 400 | `telegram_incomplete` | Isi token bot dan minimal satu chat ID | 0064 |
 | 400 | `term_limit` | Mis. daftar pengecualian sudah mencapai batas 500 | 0069 |
-| 400 | `too_many_accounts` | Rekening terlalu banyak (TRADE, dijeda) | 0160 |
+| 400 | `too_many_accounts` | Rekening terlalu banyak (TRADE) | 0160 |
 | 400 | `too_many_attachments` | Maksimal 10 lampiran per artikel | 0188 |
 | 400 | `too_many_events` | Batch event analitik melebihi analytics.max_batch (default 50) | 0078–0085 |
 | 400 | `too_many_ids` | Maksimal 100 pesan sekaligus | 0103–0154 |
@@ -8401,7 +8394,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 403 | `appeal_reviewer_conflict` | Banding harus ditinjau staf lain, bukan pemberi keputusan awal | 0071 |
 | 403 | `blocked` | Mis. tidak bisa berkomentar di post ini | 0005–0170 |
 | 403 | `cannot_send` | Tidak bisa mengirim pesan ke room ini | 0008 |
-| 403 | `cannot_subscribe` | Tidak bisa berlangganan trader ini (detail = alasan) (TRADE, dijeda) | 0161 |
+| 403 | `cannot_subscribe` | Tidak bisa berlangganan trader ini (detail = alasan) (TRADE) | 0161 |
 | 403 | `comments_off` | Komentar untuk postingan ini dinonaktifkan | 0169–0170 |
 | 403 | `comments_restricted` | Anda tidak termasuk yang boleh berkomentar di postingan ini | 0169–0170 |
 | 403 | `community_forbidden` | Izin komunitas Anda tidak cukup untuk aksi ini | 0057–0071 |
@@ -8425,7 +8418,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 403 | `moderator_target` | Target adalah moderator room, tidak bisa dimoderasi moderator room | 0093–0096 |
 | 403 | `new_account_restricted` | Akun baru belum boleh memakai fitur ini (detail = image atau link) | 0069 |
 | 403 | `not_campaign_owner` | Mis. hanya pembuat yang bisa mengubah draf ini | 0057–0184 |
-| 403 | `not_eligible` | Tidak memenuhi syarat Berbagi Trade (detail = kode alasan) (TRADE, dijeda) | 0160 |
+| 403 | `not_eligible` | Tidak memenuhi syarat Berbagi Trade (detail = kode alasan) (TRADE) | 0160 |
 | 403 | `not_handling` | Anda tidak sedang menangani sesi ini (historis: tidak lagi dipakai fungsi aktif) | 0029 |
 | 403 | `not_joined` | Supervisor harus bergabung ke tiket aktif sebelum membalas (historis: tidak lagi dipakai fungsi aktif) | 0032–0037 |
 | 403 | `not_member` | Mis. anda bukan anggota room ini | 0008–0154 |
@@ -8433,7 +8426,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 403 | `not_post_owner` | Mis. hanya pembuat yang bisa mengubah draf ini | 0057–0150 |
 | 403 | `not_room_moderator` | Anda bukan moderator room ini | 0093 |
 | 403 | `not_ticket_owner` | Mis. label hanya bisa diubah CS pemegang tiket atau Super Admin | 0032–0118 |
-| 403 | `not_trader` | Hanya trader yang bisa melihat pelanggannya (TRADE, dijeda) | 0161 |
+| 403 | `not_trader` | Hanya trader yang bisa melihat pelanggannya (TRADE) | 0161 |
 | 403 | `notes_forbidden` | Anda tidak berwenang menulis catatan untuk nasabah ini | 0029–0033 |
 | 403 | `official_no_dm` | Akun resmi tidak menerima pesan langsung. Hubungi CS untuk bantuan | 0144 |
 | 403 | `own_poll` | Anda tidak bisa memilih di polling sendiri | 0019 |
@@ -8452,15 +8445,14 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 403 | `staff_forbidden` | Mis. hanya supervisor tim yang bisa menugaskan ulang atau memindahkan tiket (historis: tidak lagi dipakai fungsi aktif) | 0021–0023 |
 | 403 | `staff_required` | Butuh akun staf aktif dengan 2FA (historis: tidak lagi dipakai fungsi aktif) | 0021 |
 | 403 | `support_room_private` | Chat CS hanya untuk nasabah dan CS | 0028 |
-| 403 | `trade_forbidden` | Tidak punya izin Berbagi Trade (TRADE, dijeda) | 0160 |
+| 403 | `trade_forbidden` | Tidak punya izin Berbagi Trade (TRADE) | 0160 |
 | 403 | `use_cs_api` | Pesan CS hanya bisa dikirim lewat panel CS | 0028–0056 |
 | 403 | `user_banned` | Akun Anda diblokir dari fitur sosial | 0013–0177 |
 | 403 | `user_muted` | Akun Anda sedang dibatasi dan belum bisa mengirim konten | 0014–0062 |
 | 403 | `user_not_found` | Pengguna target moderasi room tidak ditemukan | 0093–0096 |
 | 404 | `account_not_found` | Akun resmi tidak ditemukan | 0057–0058 |
 | 404 | `action_not_found` | Aksi moderator tidak ditemukan | 0093–0096 |
-| 404 | `activity_not_found` | Aktivitas tidak ditemukan (TRADE, dijeda) | 0163 |
-| 404 | `aes_not_configured` | Kunci AES belum diatur (TRADE, dijeda) | 0162 |
+| 404 | `activity_not_found` | Aktivitas tidak ditemukan (TRADE) | 0163 |
 | 404 | `agent_not_found` | Mis. akun CS tidak ditemukan | 0032–0186 |
 | 404 | `alert_not_found` | Mis. alert tidak ditemukan | 0064–0072 |
 | 404 | `appeal_not_found` | Banding tidak ditemukan | 0071 |
@@ -8490,7 +8482,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 404 | `message_not_found` | Mis. pesan tidak ditemukan | 0075–0122 |
 | 404 | `moderator_not_found` | Moderator room tidak ditemukan | 0093 |
 | 404 | `no_push_devices` | Pengguna ini belum punya perangkat terdaftar untuk push | 0058 |
-| 404 | `not_excluded` | Mis. saham tidak ada di daftar dikecualikan (TRADE, dijeda) | 0160–0162 |
+| 404 | `not_excluded` | Mis. saham tidak ada di daftar dikecualikan (TRADE) | 0160–0162 |
 | 404 | `not_found` | Mis. pesan tidak ditemukan | 0004–0154 |
 | 404 | `not_member` | Anda bukan anggota room ini | 0008–0157 |
 | 404 | `notice_not_found` | Mis. informasi ini tidak tersedia | 0182–0184 |
@@ -8509,12 +8501,12 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 404 | `setting_not_found` | Pengaturan tidak dikenal | 0013–0160 |
 | 404 | `staff_not_found` | Staf aktif tidak ditemukan (historis: tidak lagi dipakai fungsi aktif) | 0023 |
 | 404 | `stock_not_found` | Kode saham tidak dikenal (historis: tidak lagi dipakai fungsi aktif) | 0008 |
-| 404 | `subscription_not_found` | Langganan tidak ditemukan (TRADE, dijeda) | 0161 |
+| 404 | `subscription_not_found` | Langganan tidak ditemukan (TRADE) | 0161 |
 | 404 | `target_not_found` | Mis. sanksi atau konten tidak ditemukan | 0006–0071 |
 | 404 | `term_not_found` | Mis. istilah tidak ada di daftar | 0069 |
 | 404 | `ticket_not_found` | Tiket tidak ditemukan | 0022–0141 |
 | 404 | `topic_not_found` | Topik tidak ditemukan | 0134–0139 |
-| 404 | `trader_not_found` | Trader tidak ditemukan (TRADE, dijeda) | 0160–0165 |
+| 404 | `trader_not_found` | Trader tidak ditemukan (TRADE) | 0160–0165 |
 | 404 | `transfer_not_found` | Permintaan transfer tidak ditemukan | 0032–0038 |
 | 404 | `user_not_found` | Mis. akun tidak ditemukan | 0008–0174 |
 | 404 | `version_not_found` | Versi tidak ditemukan | 0129–0188 |
@@ -8525,7 +8517,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 409 | `agent_unavailable` | Mis. CS tujuan tidak Online atau batas tiketnya penuh | 0028–0038 |
 | 409 | `alert_channel_disabled` | Mis. aktifkan dan simpan kanal Telegram dulu | 0064 |
 | 409 | `alert_reviewed` | Alert ini sudah ditinjau | 0072 |
-| 409 | `already_applied` | Pengajuan atau keikutsertaan masih berjalan (TRADE, dijeda) | 0160 |
+| 409 | `already_applied` | Pengajuan atau keikutsertaan masih berjalan (TRADE) | 0160 |
 | 409 | `already_decided` | Permintaan sudah diputuskan (historis: tidak lagi dipakai fungsi aktif) | 0023 |
 | 409 | `already_escalated` | Pesan ini sudah dieskalasi ke staf | 0093 |
 | 409 | `already_exists` | File dengan nama yang sama sudah ada | 0079 |
@@ -8534,7 +8526,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 409 | `already_moderated` | Pesan ini sudah dimoderasi | 0093 |
 | 409 | `already_moderator` | Pengguna ini sudah menjadi moderator room ini | 0093 |
 | 409 | `already_muted` | Pengguna ini sudah dibisukan lebih lama | 0093–0096 |
-| 409 | `already_subscribed` | Langganan sudah ada (TRADE, dijeda) | 0161 |
+| 409 | `already_subscribed` | Langganan sudah ada (TRADE) | 0161 |
 | 409 | `already_voted` | Anda sudah memilih di polling ini | 0019 |
 | 409 | `appeal_decided` | Banding ini sudah diputuskan | 0071 |
 | 409 | `appeal_exists` | Banding untuk ini sudah pernah diajukan | 0071 |
@@ -8543,11 +8535,11 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 409 | `backup_password_locked` | Password enkripsi repositori yang sudah ada tidak bisa diganti. Pakai folder atau bucket baru | 0065–0112 |
 | 409 | `banned_word_exists` | Kata ini sudah ada di daftar | 0051 |
 | 409 | `cannot_rate` | Mis. tiket ini tidak bisa diberi nilai | 0029–0135 |
-| 409 | `cannot_subscribe` | Langganan ke trader tidak bisa dibuat (detail = alasan) (TRADE, dijeda) | 0161 |
+| 409 | `cannot_subscribe` | Langganan ke trader tidak bisa dibuat (detail = alasan) (TRADE) | 0161 |
 | 409 | `code_taken` | Kode kategori sudah dipakai | 0129 |
 | 409 | `complaint_needs_response` | Mis. pengaduan diselesaikan dengan tanggapan resmi (historis: tidak lagi dipakai fungsi aktif) | 0023 |
 | 409 | `complaint_priority` | Pengaduan minimal berprioritas P2 (historis: tidak lagi dipakai fungsi aktif) | 0023 |
-| 409 | `confirmation_required` | Perubahan cakupan data perlu dikonfirmasi (TRADE, dijeda) | 0160 |
+| 409 | `confirmation_required` | Perubahan cakupan data perlu dikonfirmasi (TRADE) | 0160 |
 | 409 | `deadline_not_running` | Tenggat belum berjalan atau sedang dijeda (historis: tidak lagi dipakai fungsi aktif) | 0023 |
 | 409 | `deadline_passed` | Mis. tenggat sudah lewat. Perpanjangan harus diberitahukan sebelum tenggat | 0023–0042 |
 | 409 | `documents_already_complete` | Dokumen sudah dinyatakan lengkap (historis: tidak lagi dipakai fungsi aktif) | 0023 |
@@ -8563,7 +8555,7 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 409 | `evidence_retained` | Mis. bukti masih dalam masa simpan atau legal hold | 0095 |
 | 409 | `extension_disabled` | Perpanjangan tenggat sedang dimatikan di Kebijakan | 0042 |
 | 409 | `extension_limit` | Batas perpanjangan sudah tercapai (historis: tidak lagi dipakai fungsi aktif) | 0023 |
-| 409 | `four_eyes_same_agent` | Persetujuan kedua harus dari staf lain (TRADE, dijeda) | 0160 |
+| 409 | `four_eyes_same_agent` | Persetujuan kedua harus dari staf lain (TRADE) | 0160 |
 | 409 | `hold_unchanged` | Status legal hold bukti sudah sama dengan yang diminta | 0095 |
 | 409 | `instrument_alias_taken` | Alias sudah dipakai sebagai kode atau alias instrumen lain | 0150 |
 | 409 | `instrument_code_taken` | Kode ini sudah dipakai sebagai alias instrumen lain | 0150 |
@@ -8578,15 +8570,15 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 409 | `legal_draft_not_pending` | Draf tidak sedang menunggu persetujuan | 0062 |
 | 409 | `legal_scheduled_exists` | Sudah ada versi terjadwal untuk dokumen ini. Batalkan jadwalnya dulu | 0062 |
 | 409 | `media_review_decided` | Gambar ini sudah diputuskan | 0079 |
-| 409 | `no_active_accounts` | Mis. tidak ada rekening aktif yang bisa dibagikan (TRADE, dijeda) | 0160 |
+| 409 | `no_active_accounts` | Mis. tidak ada rekening aktif yang bisa dibagikan (TRADE) | 0160 |
 | 409 | `no_change` | Jenis tiket sudah sama (historis: tidak lagi dipakai fungsi aktif) | 0023 |
 | 409 | `not_a_complaint` | Mis. tiket ini bukan pengaduan (historis: tidak lagi dipakai fungsi aktif) | 0022–0023 |
-| 409 | `not_active` | Mis. berbagi trade tidak sedang aktif (TRADE, dijeda) | 0160 |
+| 409 | `not_active` | Mis. berbagi trade tidak sedang aktif (TRADE) | 0160 |
 | 409 | `not_complaint` | Hanya pengaduan yang punya tenggat | 0042 |
-| 409 | `not_paused` | Berbagi trade tidak sedang dijeda (TRADE, dijeda) | 0160 |
-| 409 | `not_pending` | Pengajuan tidak sedang menunggu peninjauan (TRADE, dijeda) | 0160 |
-| 409 | `not_sharing` | Mis. belum terdaftar sebagai trader (TRADE, dijeda) | 0160 |
-| 409 | `not_suspended` | Trader tidak sedang ditangguhkan (TRADE, dijeda) | 0160 |
+| 409 | `not_paused` | Berbagi trade tidak sedang dijeda (TRADE) | 0160 |
+| 409 | `not_pending` | Pengajuan tidak sedang menunggu peninjauan (TRADE) | 0160 |
+| 409 | `not_sharing` | Mis. belum terdaftar sebagai trader (TRADE) | 0160 |
+| 409 | `not_suspended` | Trader tidak sedang ditangguhkan (TRADE) | 0160 |
 | 409 | `nothing_to_undo` | Tidak ada yang perlu dibatalkan | 0093–0096 |
 | 409 | `objection_window_passed` | Keberatan hanya bisa diajukan dalam batas waktu setelah tanggapan akhir (historis: tidak lagi dipakai fungsi aktif) | 0023 |
 | 409 | `offer_closed` | Penawaran sudah tidak berlaku (historis: tidak lagi dipakai fungsi aktif) | 0029 |
@@ -8603,18 +8595,18 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 409 | `quick_reply_limit` | Maksimal 50 balasan cepat pribadi | 0117 |
 | 409 | `reclassification_pending` | Masih ada permintaan ubah klasifikasi yang menunggu (historis: tidak lagi dipakai fungsi aktif) | 0023 |
 | 409 | `reopen_window_passed` | Tiket tidak bisa dibuka kembali. Buat tiket baru (historis: tidak lagi dipakai fungsi aktif) | 0023 |
-| 409 | `risk_outdated` | Pernyataan risiko sudah berubah, baca ulang (TRADE, dijeda) | 0161 |
-| 409 | `risk_unavailable` | Pernyataan risiko belum tersedia (TRADE, dijeda) | 0161 |
+| 409 | `risk_outdated` | Pernyataan risiko sudah berubah, baca ulang (TRADE) | 0161 |
+| 409 | `risk_unavailable` | Pernyataan risiko belum tersedia (TRADE) | 0161 |
 | 409 | `room_moderator_limit` | Jumlah moderator room ini sudah maksimal | 0093 |
 | 409 | `session_closed` | Sesi sudah selesai (historis: tidak lagi dipakai fungsi aktif) | 0028 |
 | 409 | `session_not_active` | Hanya sesi aktif yang bisa ditransfer (historis: tidak lagi dipakai fungsi aktif) | 0028 |
 | 409 | `session_not_waiting` | Sesi tidak sedang menunggu agen (historis: tidak lagi dipakai fungsi aktif) | 0028 |
 | 409 | `stale_ticket` | Tiket sudah berubah. Muat ulang lalu coba lagi | 0032 |
 | 409 | `stale_version` | Data sudah diubah staf lain. Muat ulang lalu coba lagi | 0057 |
-| 409 | `subscription_limit` | Jumlah trader yang diikuti sudah maksimum (TRADE, dijeda) | 0161 |
+| 409 | `subscription_limit` | Jumlah trader yang diikuti sudah maksimum (TRADE) | 0161 |
 | 409 | `support_message_locked` | Mis. pesan di chat CS tidak bisa diubah | 0028–0154 |
 | 409 | `term_exists` | Mis. istilah ini sudah ada di daftar | 0069 |
-| 409 | `terms_outdated` | Syarat & Ketentuan sudah berubah, baca ulang (TRADE, dijeda) | 0160 |
+| 409 | `terms_outdated` | Syarat & Ketentuan sudah berubah, baca ulang (TRADE) | 0160 |
 | 409 | `ticket_active` | Transkrip tersedia setelah tiket selesai | 0136 |
 | 409 | `ticket_closed` | Tiket sudah selesai; tidak bisa dibalas atau diubah | 0023–0056 |
 | 409 | `ticket_label_limit` | Maksimal 5 label per tiket | 0118 |
@@ -8646,7 +8638,6 @@ Ringkasan: 547 pasangan (status, kode) dari 536 kode berbeda; per status: 400 = 
 | 422 | `too_many_mentions` | Mention melebihi content.max_mentions per konten (default 10) | 0014 |
 | 422 | `too_many_muted_keywords` | Batas kata yang di-mute sudah tercapai | 0015 |
 | 422 | `too_many_stock_tags` | Kode saham melebihi content.max_stock_tags per konten (default 10) | 0014 |
-| 429 | `command_rate_limited` | Tunggu satu menit sebelum perintah berikutnya (TRADE, dijeda) | 0162 |
 | 429 | `guest_login_limit` | Pengaduan untuk Login ID ini sudah banyak hari ini. Coba lagi besok atau hubungi kantor cabang | 0140 |
 | 429 | `rate_limited` | Batas laju aksi terlampaui (private.rate_limits; detail menyebut batas dan jendela) | 0002–0140 |
 | 429 | `too_many_requests` | Tunggu sebentar sebelum mengirim uji lagi | 0064 |
@@ -8704,13 +8695,16 @@ Layanan Go menjawab error dengan body JSON sendiri. auth-bridge, integration, da
 | media | 503 | `scanner_unavailable` | clamd tidak bisa dihubungi/timeout/error (fail closed); `Retry-After: 2` | services/media/README.md |
 | integration | 400 | `invalid_json` | Body bukan JSON. Kirim ulang: tidak | docs/integration/README.md |
 | integration | 400 | `invalid_batch` | `messages` bukan array 1–500 atau `posts` bukan array 1–50. Kirim ulang: tidak | docs/integration/README.md |
+| integration | 400 | `invalid_events` | `events` di `POST /orders/events` bukan array 1–500. Kirim ulang: tidak | docs/integration/aktivitas-order.md |
+| integration | 400 | `invalid_encoding` | Body ber-`Content-Encoding: gzip` tetapi gzip-nya rusak. Kirim ulang: tidak | docs/integration/README.md |
 | integration | 401 | `missing_key` | API key integrasi tidak ada | docs/integration/README.md |
 | integration | 401 | `invalid_key` | Key salah, nonaktif, atau dicabut | docs/integration/README.md |
 | integration | 403 | `ip_not_allowed` | IP pengirim di luar `allowed_cidrs` key | docs/integration/README.md |
-| integration | 403 | `scope_forbidden` | Key tanpa izin `notify` (untuk `/notify/messages`) atau `bot_post` (untuk `/bot/posts`) | docs/integration/README.md |
+| integration | 403 | `scope_forbidden` | Key tanpa izin `notify` (untuk `/notify/messages`), `bot_post` (untuk `/bot/posts`), atau `order_events` (untuk `/trade/*`) | docs/integration/README.md |
 | integration | 404 | `not_found` | Path lain | services/integration/README.md |
 | integration | 405 | `method_not_allowed` | Metode lain | services/integration/README.md |
-| integration | 413 | `body_too_large` | Body > 2 MiB. Pecah batch | docs/integration/README.md |
+| integration | 413 | `body_too_large` | Body > 2 MiB (untuk gzip: ukuran setelah dibuka, `MAX_BODY_BYTES`). Pecah batch | docs/integration/README.md |
+| integration | 415 | `unsupported_encoding` | `Content-Encoding` selain `gzip` (atau `identity`) | docs/integration/README.md |
 | integration | 429 | `rate_limited` | Batas `rate_limit_per_minute` key tercapai; `Retry-After`. Kirim ulang: ya | docs/integration/README.md |
 | integration | 429 | `too_many_auth_failures` | Terlalu banyak key salah/hilang dari satu IP (`AUTH_FAILURES_PER_MINUTE`, bawaan 30). Kirim ulang: ya | docs/integration/README.md |
 | integration | 500 | `internal_error` | Kesalahan internal | services/integration |
@@ -8757,7 +8751,7 @@ Ringkasan: 482 fungsi (public 148, cs_api 315, admin_api 19). Sebaran grant: `cs
 Catatan:
 
 - `admin_api` (API moderasi lama, 0013) tidak termasuk `PGRST_DB_SCHEMAS` (`public,graphql_public,cs_api`, docker/compose.yml), sehingga fungsinya tidak bisa dipanggil lewat `/rest/v1`. Dicantumkan karena masih punya grant (perlu konfirmasi apakah masih dipakai).
-- Fungsi bermodul TRADE milik fitur Berbagi Trade yang dijeda; RPC-nya tetap terpasang di database.
+- Fungsi bermodul TRADE milik fitur Berbagi Trade (bawaan mati). Pembaruan manual 30 Nov 2026: RPC relay yang dihapus migrasi 0221 (`trade_relay_config/events/status`, `cs_api.trade_relay_*`, `cs_api.trade_notify_set_enabled`) dikeluarkan dari daftar, dan dua RPC penerimaan dari 0221 ditambahkan. Hitungan ringkasan di atas belum dihitung ulang.
 - Tanda tangan ditulis hanya untuk nama yang punya lebih dari satu overload.
 
 #### 11.3.1 Skema `public` (148 fungsi)
@@ -8845,6 +8839,8 @@ Catatan:
 | public | `integration_authenticate` | 0068 | service_role | INT |
 | public | `integration_bot_post` | 0068 | service_role | INT |
 | public | `integration_notify` | 0171 | service_role | INT |
+| public | `integration_order_accounts(uuid, bigint, text)` | 0221 | service_role | TRADE |
+| public | `integration_order_events(uuid, jsonb, text)` | 0221 | service_role | TRADE |
 | public | `join_stock_room` | 0154 | authenticated, service_role | CHAT |
 | public | `leave_room` | 0157 | authenticated, service_role | CHAT |
 | public | `link_preview_claim` | 0080 | service_role | OPS |
@@ -8901,9 +8897,6 @@ Catatan:
 | public | `track_events` | 0085 | authenticated, service_role | KOM |
 | public | `trade_activity_detail` | 0163 | authenticated, service_role | TRADE |
 | public | `trade_activity_feed` | 0163 | authenticated, service_role | TRADE |
-| public | `trade_relay_config` | 0162 | service_role | TRADE |
-| public | `trade_relay_events` | 0162 | service_role | TRADE |
-| public | `trade_relay_status` | 0162 | service_role | TRADE |
 | public | `transfer_room_ownership` | 0146 | authenticated, service_role | CHAT |
 | public | `unregister_push_device` | 0058 | authenticated, service_role | NOTIF |
 | public | `update_group_info` | 0146 | authenticated, service_role | CHAT |
@@ -9203,13 +9196,7 @@ Catatan:
 | cs_api | `ticket_messages` | 0033 | authenticated | CS |
 | cs_api | `ticket_transcript` | 0136 | authenticated | CS |
 | cs_api | `topics` | 0134 | authenticated | CS |
-| cs_api | `trade_notify_set_enabled` | 0162 | authenticated | TRADE |
-| cs_api | `trade_relay_clear_aes` | 0162 | authenticated | TRADE |
-| cs_api | `trade_relay_command` | 0162 | authenticated | TRADE |
-| cs_api | `trade_relay_get` | 0162 | authenticated | TRADE |
-| cs_api | `trade_relay_set_aes` | 0162 | authenticated | TRADE |
-| cs_api | `trade_relay_update` | 0162 | authenticated | TRADE |
-| cs_api | `trade_share_dashboard` | 0164 | authenticated | TRADE |
+| cs_api | `trade_share_dashboard` | 0221 | authenticated | TRADE |
 | cs_api | `trade_share_decide` | 0160 | authenticated | TRADE |
 | cs_api | `trade_share_detail` | 0160 | authenticated | TRADE |
 | cs_api | `trade_share_exclude_account` | 0160 | authenticated | TRADE |
@@ -9306,7 +9293,7 @@ Catatan:
 | D14 | Cek ulang jeda bergabung | Library mengingat penolakan sampai `retry_at` | `token_manager.dart` mengecek ulang setelah 30 detik atau `retry_at`, mana yang lebih dulu |
 | D15 | Akun resmi nonaktif | `get_official_accounts` sama dengan sumber akun resmi aktif | `get_official_accounts()` (0057) tidak menyaring `disabled_at` |
 | D16 | Lokasi pengaturan | Diasumsikan semua di `private.settings` | `security.*`, `compliance.policy_four_eyes`, `brand.support_name`, `banners.*`, `guest.*` ada di `cs.cs_settings`; kredensial di tabel `private.*` khusus plus Vault |
-| D17 | Daftar egress | `produksi.md` tidak menyebut `nasabah-gateway` dan `trade-relay` | Keduanya di network `egress`; `healer` tanpa network |
+| D17 | Daftar egress | `produksi.md` tidak menyebut `nasabah-gateway` | Di network `egress`; `healer` tanpa network (`trade-relay` dihapus 0221) |
 | D18 | Versi dan dokumen layanan | Header README auth-bridge 0.6.0; README integration "belum dipasang", batas `set_olt_account_links` 50; README janitor menyebut bucket `care-documents` | auth-bridge 0.7.0; integration sudah di compose/Kong/Traefik, batas `accounts.max_per_customer` (maks 200, 0128); bucket `care-documents` dihapus di 0026 |
 | D19 | Checklist go-live | 4 vCPU / 8 GB / 100 GB; library v1.17.0 | `spesifikasi-server.md`: minimum 8/16/200, disarankan 16/32/500; library saat ini v1.49.2 |
 | D20 | Rate limit auth-bridge per IP | `docs/testing/README.md`: 30/menit | Bawaan 1.500/menit, `check-config` menolak < 1.000 |
@@ -9315,6 +9302,6 @@ Catatan:
 | D23 | Feature flag | — | `admin_set_feature_flag` mendukung rollout per persen, user, platform, versi, tetapi Hub hanya memanggil `admin_toggle_feature_flag` (nyala/mati) |
 | D24 | Interval sentinel dan Peta layanan | 30 dtk / ±30 dtk / ±45 dtk; Peta layanan 5 dtk atau ±10 dtk | README sentinel: 30 dtk; Hub memuat ulang Peta layanan tiap 5 dtk |
 | D25 | Tangga sanksi di Hub | — | Tangga otomatis peringatan → mute 1 jam → mute 24 jam → ban 7 hari → ban permanen (0013/0057), sedangkan opsi manual Hub: mute 24 jam, mute 7 hari, ban 7 hari, permanen |
-| D26 | Job Berbagi Trade | Fitur dijeda | `trade-share-tick` (30 dtk) dan `trade-share-maintenance` (15 menit) tetap terjadwal |
+| D26 | Job Berbagi Trade | Fitur bawaan mati | `trade-share-tick` (30 dtk) dan `trade-share-maintenance` (15 menit) tetap terjadwal |
 | D27 | Penomoran | — | Migrasi `0099` dan tes `079` tidak ada; `cs_api.nasabah_is_super_admin` punya dua overload (0050 dan 0186) |
 

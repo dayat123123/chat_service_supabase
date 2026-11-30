@@ -39,7 +39,7 @@ Setiap kartu di **Pengaturan → Sistem → Kesehatan sistem → Peta layanan** 
 | `realtime` | Pengantar pesan langsung. Mengirim chat baru, status mengetik, dan pembaruan secara seketika ke aplikasi dan Hub. | Chat tetap tersimpan, tetapi baru muncul setelah halaman dimuat ulang. |
 | `storage` | Penyimpanan file: foto profil, gambar postingan, dan lampiran chat CS. | Gambar dan lampiran tidak tampil dan tidak bisa diunggah. |
 | `functions` | Fungsi tambahan untuk Hub, misalnya membuat akun staf dan reset password. | Pengelolaan akun staf di Hub gagal. Fitur lain tetap berjalan. |
-| `integration` | Pintu untuk sistem OLT mengirim notifikasi transaksi ke nasabah dan postingan dari akun bot resmi. | Notifikasi dari OLT tidak masuk ke aplikasi. |
+| `integration` | Pintu untuk sistem OLT mengirim notifikasi transaksi ke nasabah, postingan dari akun bot resmi, dan order trader untuk Berbagi Trade. | Notifikasi dari OLT tidak masuk ke aplikasi, dan aktivitas Berbagi Trade berhenti bertambah. |
 | `nasabah-gateway` | Jembatan menu Akun Nasabah di Hub ke csAdmin OLT, untuk melihat dan membantu akun nasabah. | Menu Akun Nasabah di Hub tidak bisa dipakai. |
 | `media` | Penerima unggahan. Memeriksa setiap file dari nasabah (jenis file, virus, konten tidak pantas) dan membuang data lokasi foto sebelum disimpan. | Unggah gambar dan dokumen gagal. |
 | `classifier` | Pemindai gambar dengan model AI lokal di server sendiri. Menilai apakah gambar mengandung konten tidak senonoh sebelum boleh tampil. | Unggahan gambar ditolak demi keamanan. |
@@ -49,7 +49,6 @@ Setiap kartu di **Pengaturan → Sistem → Kesehatan sistem → Peta layanan** 
 | `janitor` | Pembersih file. Menghapus file yang sudah tidak dipakai, misalnya lampiran dari akun yang dihapus. | Tidak terasa langsung; file sisa menumpuk sampai layanan menyala lagi. |
 | `link-preview` | Pembuat pratinjau tautan. Menampilkan judul dan gambar saat nasabah membagikan link, dengan pengamanan dari link berbahaya. | Tautan tampil tanpa pratinjau. |
 | `share-link` | Halaman tautan berbagi post. Melayani tautan `/p/<kode>` yang dibagikan nasabah ke WhatsApp dan lainnya, serta file verifikasi supaya HP membuka aplikasi langsung. | Tautan yang dibagikan menampilkan error di browser. Tautan yang dibuka di HP yang sudah terverifikasi tetap membuka aplikasi. |
-| `trade-relay` | Relay Berbagi Trade. Mendengarkan order dan trade realtime dari OLT. Saat ini sengaja dimatikan karena fitur dijeda. | Tidak ada dampak selama Berbagi Trade dijeda. |
 | `pgbouncer` | Pengatur antrean koneksi database. Membagi koneksi supaya database tidak kewalahan saat ramai. | Layanan tidak bisa menghubungi database; sebagian besar fitur gagal. |
 | `db` | Database. Menyimpan semua data (akun, chat, tiket, postingan) beserta aturan bisnisnya. Bagian paling penting di sistem. | Seluruh sistem berhenti. Data tetap aman di disk dan di backup. |
 | `valkey` | Penyimpanan cepat untuk hitungan batas permintaan login, supaya serangan coba-coba password bisa dibatasi. | Login tetap berjalan dengan pembatas sementara di masing-masing layanan. |
@@ -62,8 +61,6 @@ Setiap kartu di **Pengaturan → Sistem → Kesehatan sistem → Peta layanan** 
 | `meta` | Pendukung Supabase Studio untuk membaca struktur database. Hanya untuk tim teknis. | Studio tidak bisa dipakai. Tidak berdampak ke nasabah atau staf. |
 | `studio` | Supabase Studio, dashboard database untuk tim teknis. Di server produksi sebaiknya dimatikan kecuali sedang dipakai. | Tidak berdampak ke nasabah atau staf. |
 | `dummy-olt` | Server OLT tiruan untuk pengembangan dan uji login. Tidak dipakai di produksi. | Hanya berdampak ke uji di lingkungan development. |
-| `dummy-iproxy` | Simulator iProxy OLT untuk uji Berbagi Trade. Dijeda bersama fiturnya. | Tidak ada dampak. |
-
 ## 2. Di mana mengatur apa
 
 | Tempat | Isi | Cara mengubah |

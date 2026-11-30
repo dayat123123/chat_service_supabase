@@ -84,6 +84,18 @@ func (p *PostgREST) MarketPrices(ctx context.Context, keyID string, prices json.
 	return p.call(ctx, "integration_market_prices", map[string]any{"p_key_id": keyID, "p_prices": prices, "p_ip": nullable(ip)})
 }
 
+func (p *PostgREST) OrderEvents(ctx context.Context, keyID string, events json.RawMessage, ip string) (json.RawMessage, error) {
+	return p.call(ctx, "integration_order_events", map[string]any{"p_key_id": keyID, "p_events": events, "p_ip": nullable(ip)})
+}
+
+func (p *PostgREST) OrderAccounts(ctx context.Context, keyID string, known *int64, ip string) (json.RawMessage, error) {
+	args := map[string]any{"p_key_id": keyID, "p_known_version": nil, "p_ip": nullable(ip)}
+	if known != nil {
+		args["p_known_version"] = *known
+	}
+	return p.call(ctx, "integration_order_accounts", args)
+}
+
 func (p *PostgREST) SystemHealth(ctx context.Context, keyID, ip string) (json.RawMessage, error) {
 	return p.call(ctx, "integration_system_health", map[string]any{"p_key_id": keyID, "p_ip": nullable(ip)})
 }

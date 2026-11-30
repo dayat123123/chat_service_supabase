@@ -4,6 +4,28 @@ Langkah tambahan yang dibutuhkan saat memperbarui server ke rilis tertentu, terb
 
 Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
+## 30 November 2026
+
+### Berbagi Trade aktif kembali: data order lewat API integrasi (migrasi `0221`, layanan `integration` 0.5.0, Hub)
+
+- **Sumber data berganti.** Relay ZeroMQ ke iProxy (`services/trade-relay`) dan simulator `dummy-iproxy` dihapus. OLT kini mengirim order dan trade nasabah trader ke API integrasi: `GET /integration/v1/orders/accounts` untuk menarik daftar trader (sekitar sekali per menit, `304` bila tidak berubah) dan `POST /integration/v1/orders/events` untuk batch 1–500 event. Server kita tidak memanggil OLT, dan OLT tidak perlu membuka port iProxy atau mendaftarkan identity.
+- **Aturannya tetap sama**: trader disetujui Kepatuhan, pelanggan melihat order trader yang sudah match setelah jeda (minimal 15 menit), saham dikecualikan, board, serta sembunyikan harga/lot. Nomor order dan trade hanya disimpan sebagai hash.
+- **Hub**: menu **Berbagi Trade** tampil lagi untuk Super Admin dan staf berizin. Tab Pemantauan punya kartu **Data dari OLT** (rekening trader yang disinkronkan, sinkron terakhir, batch terakhir, hitungan event hari ini, peringatan). **Pengaturan → API Integrasi** punya izin key baru **Aktivitas order** (`order_events`), dan Dokumentasi API memuat kedua endpoint.
+- **Yang dihapus di Hub**: Pengaturan → Relay Trade (alamat iProxy, identity, heartbeat, kunci AES), Sistem → Relay Trade (sambung ulang/restart), izin staf `trade_relay.operate`, dan notifikasi trade ke pemilik order (`trade_notify.enabled`). Push Trade Confirmation ke pemilik order tetap dikirim notifEngine OLT.
+- **Riwayat aktivitas order disimpan.** Selain kondisi terakhir tiap order trader, server kini mencatat setiap perubahannya (order baru, amend, withdraw, ditolak, match), termasuk order yang tidak pernah match, dengan waktu kejadian dari OLT (`event_at`, opsional). Riwayat disimpan selama `trade_share.retention_days` (bawaan 30 hari), ikut dalam ekspor data pribadi trader, dan bisa dipakai untuk fitur berikutnya. Tabel `private.trade_order_events`.
+- **Semua POST integrasi menerima `Content-Encoding: gzip`.** Ukuran setelah dibuka tetap dibatasi `MAX_BODY_BYTES`; encoding lain dijawab `415 unsupported_encoding`, gzip rusak `400 invalid_encoding`.
+- **Alert baru** (peringatan): `trade_ingest:no_sync` (OLT tidak menyinkronkan daftar trader lebih dari `health.trade_ingest_sync_minutes`, bawaan 10 menit, di jam bursa), `trade_ingest:invalid` (banyak event tidak valid), `trade_ingest:unfiltered` (OLT mengirim nasabah yang bukan trader). Alert `trade_relay:*` dan pengaturan `health.trade_relay_*` dihapus.
+- **Bawaan tetap mati.** Tidak ada yang berubah bagi nasabah sampai `trade_share.enabled` dinyalakan.
+- **Yang perlu dilakukan OLT:** membangun pengirim sesuai [docs/integration/aktivitas-order.md](../integration/aktivitas-order.md): tarik daftar trader, saring event dengan daftar itu, kirim per batch (≤ 1 detik atau 500 event) dengan gzip. Super Admin membuatkan API key berizin **Berbagi Trade** dengan IP server OLT dan batas minimal 120 request per menit. Langkah lengkap: [docs/berbagi-trade/operasional.md](../berbagi-trade/operasional.md).
+- **Cara pasang:**
+  1. `git pull --ff-only` di repo server dan Hub.
+  2. `make up`. Migrasi `0221` berjalan otomatis dan layanan `integration` 0.5.0 dibangun ulang. Migrasi ini juga menghapus kunci dan IV AES relay (`trade_relay.aes_key`, `trade_relay.aes_iv`) dari Vault.
+  3. Bila container relay lama pernah dijalankan di server ini, hapus sekali (hanya bila ada di `docker ps -a`):
+
+     ```bash
+     docker rm -f olt-social-trade-relay-1 olt-social-dummy-iproxy-1
+     ```
+
 ## 29 November 2026
 
 ### Teks, QR, dan gambar berulang di gambar (migrasi `0220`, layanan baru `image-signals` 0.1.0, Hub)
@@ -566,7 +588,7 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 - Fitur Berbagi Trade dan layanan relay trade ada di repo tetapi **tidak aktif**: menu Hub disembunyikan (`SHOW_TRADE_SHARE = false`), container `trade-relay` dan `dummy-iproxy` berada di profil compose `trade-relay` sehingga tidak ikut `make up`, dan tombol darurat `trade_share.enabled` mati.
 - Bila server sempat menjalankan relay sebelum dijeda, matikan sekali: `docker stop olt-social-trade-relay-1`.
-- Cara mengaktifkan lagi: [docs/berbagi-trade/operasional.md](../berbagi-trade/operasional.md).
+- Diaktifkan kembali 30 November 2026 tanpa relay (data lewat API integrasi). Lihat bagian **30 November 2026** di atas dan [docs/berbagi-trade/operasional.md](../berbagi-trade/operasional.md).
 
 ## Rilis sebelumnya
 
