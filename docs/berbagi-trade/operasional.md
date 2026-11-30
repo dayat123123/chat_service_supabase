@@ -1,77 +1,79 @@
-# Operasional Berbagi Trade dan Relay Trade
+# Operasional Berbagi Trade
 
-Panduan untuk Super Admin, Kepatuhan, dan tim IT. Desain lengkap ada di [rencana.md](rencana.md), detail teknis relay di [services/trade-relay/README.md](../../services/trade-relay/README.md).
+Panduan untuk Super Admin, Kepatuhan, dan tim IT. Desain lengkap ada di [rencana.md](rencana.md). Kontrak API untuk tim backend OLT ada di [docs/integration/aktivitas-order.md](../integration/aktivitas-order.md).
 
-## Status saat ini: dijeda (sejak 15 November 2026)
+## Status saat ini: aktif, bawaan mati (sejak 30 November 2026)
 
-Fitur ini disimpan di repo tetapi tidak aktif:
+Fitur terpasang lengkap di server dan Hub. Tombol darurat `trade_share.enabled` bawaannya **mati**, jadi aplikasi nasabah belum menampilkan apa pun sampai fitur dinyalakan.
 
-- **Hub:** menu Berbagi Trade, Pengaturan → Relay Trade, Sistem → Relay Trade, serta izin Berbagi Trade di akun staf disembunyikan lewat `SHOW_TRADE_SHARE = false` di `src/lib/nav-config.ts` (repo rendezvous_hub).
-- **Server:** container `trade-relay` dan `dummy-iproxy` ada di profil compose `trade-relay`, jadi `make up` tidak menjalankannya. `make` / `make.ps1` juga tidak punya perintah apa pun untuk relay (termasuk `test-trade-relay`). Di cluster, `trade-relay` berjalan dengan `replicas: 0`. Bila container relay lama masih jalan di server, matikan sekali dengan `docker stop olt-social-trade-relay-1`.
-- Migrasi, cron, dan RPC tetap terpasang. Tombol darurat `trade_share.enabled` dan `trade_notify.enabled` tetap mati, sehingga tidak ada alert relay dan aplikasi nasabah tidak menampilkan fitur ini.
+Data order dan trade dikirim **OLT** ke API integrasi kita. Server kita tidak pernah memanggil OLT:
 
-Cara mengaktifkan lagi:
+| Arah | Endpoint | Isi |
+|---|---|---|
+| OLT → kita, sekitar sekali per menit | `GET /integration/v1/orders/accounts` | Daftar `cust_id` trader aktif dan board yang dibagikan. Membawa `If-None-Match`; dijawab `304` bila daftar belum berubah. Setiap panggilan dicatat sebagai tanda OLT masih hidup |
+| OLT → kita, per batch | `POST /integration/v1/orders/events` | 1–500 event `order` atau `trade`, boleh gzip. OLT hanya mengirim rekening yang ada di daftar trader |
 
-1. Hub: ubah `SHOW_TRADE_SHARE` menjadi `true`, lalu deploy Hub.
-2. Server: tambahkan kembali dukungan relay ke `Makefile` / `make.ps1` (profil `trade-relay` dan target `test-trade-relay`, lihat riwayat git commit 2b8de53), atau jalankan langsung `docker compose -f docker/compose.yml -f docker/compose.prod.yml --profile trade-relay up -d trade-relay`. Untuk simulator iProxy di dev, tambahkan `-f docker/compose.dummy-olt.yml` dan service `dummy-iproxy`. Di cluster, kembalikan `replicas: 1` untuk `trade-relay` di `docker/stack.cluster.yml`.
-3. Lanjutkan dari bagian 1 di bawah.
+Server memeriksa ulang setiap event (trader aktif, board, saham dikecualikan, sembunyikan harga/lot), lalu menjalankan aturan status order, jeda, dan pengiriman yang sama seperti sebelumnya. Nomor order dan trade hanya disimpan sebagai hash.
 
 ## 1. Pemasangan pertama
 
-1. **Deploy server** seperti biasa (`git pull`, lalu `make up`). Migrasi 0160–0164 berjalan otomatis dan container `trade-relay` ikut naik. Fitur bawaannya **mati**, jadi tidak ada yang berubah bagi nasabah.
-2. **Minta ke tim OLT:**
-   - buka port iProxy (bawaan 9990) khusus untuk IP server kita; bila jalurnya lewat internet, pakai tunnel VPN;
-   - arahkan realtime order dan trade ke identity relay (bawaan `social_trade_relay`), sama seperti ke identity `realtime` milik `clientOrdersRealtimeMME`.
-3. **Hub → Pengaturan → Integrasi → Relay Trade** (Super Admin, tekan **Ubah** dulu):
-   - isi alamat `tcp://<ip-iproxy>:9990` dan identity;
-   - bila OLT mengaktifkan enkripsi, isi kunci, IV, dan mode AES. Kunci tidak bisa dibaca kembali dari Hub;
-   - pastikan status instance menjadi **terhubung** dan **paket realtime terakhir** bergerak di jam bursa.
-4. **Hub → Akun staf:** beri izin `trade_share.review` / `trade_share.manage` ke staf Kepatuhan dan `trade_relay.operate` ke staf IT jaga.
+1. **Deploy server dan Hub** seperti biasa (`git pull --ff-only`, lalu `make up`). Migrasi `0221` berjalan otomatis dan layanan `integration` 0.5.0 ikut dibangun ulang. Fitur bawaannya mati, jadi tidak ada yang berubah bagi nasabah.
+2. **Buat API key untuk OLT** (Super Admin): Hub → **Pengaturan → API Integrasi → Buat API key**. Beri nama (mis. "Aktivitas order OLT"), centang hanya izin **Aktivitas order**, isi IP server pengirim OLT, dan atur batas request per menit **minimal 120** (satu batch per detik ditambah sinkron daftar). Key `oik_…` hanya tampil sekali; serahkan lewat jalur aman.
+3. **Serahkan [aktivitas-order.md](../integration/aktivitas-order.md) ke tim OLT.** Yang mereka bangun: tarik daftar trader tiap ±60 detik, saring event dengan daftar itu, kumpulkan per batch (≤ 1 detik atau 500 event), kirim dengan gzip, dan kirim ulang dengan jeda bertambah bila gagal. OLT tidak perlu membuka port atau mendaftarkan apa pun di sisi mereka.
+4. **Hub → Pengaturan → Akun CS:** beri izin `trade_share.review` (meninjau pengajuan, menangguhkan, mencabut, meninjau penanda) dan/atau `trade_share.manage` (pengaturan, tombol darurat, daftar dikecualikan, ekspor) ke staf Kepatuhan. Super Admin selalu punya keduanya.
 5. **Hub → Dokumen hukum:** terbitkan **S&K Berbagi Trade** dan **Pernyataan Risiko Berbagi Trade** setelah disetujui Kepatuhan sekuritas. Draf teks Indonesia dan Inggris ada di [draf-dokumen-hukum.md](draf-dokumen-hukum.md). Tanpa kedua dokumen ini, pengajuan trader dan langganan tidak bisa dilakukan.
-6. **Pilot:** biarkan `trade_share.pilot_only` menyala, undang beberapa nasabah dari tab Daftar, lalu nyalakan `trade_share.enabled` dari tab Pengaturan.
+6. **Pilot:** biarkan `trade_share.pilot_only` menyala, undang beberapa nasabah dari tab **Daftar**, lalu nyalakan `trade_share.enabled` dari tab **Pengaturan**. Sejak saat itu daftar trader yang ditarik OLT berisi rekening trader aktif; selama fitur mati daftarnya kosong (`enabled: false`) dan OLT tidak mengirim apa pun.
+7. **Cek di tab Pemantauan**, kartu **Data dari OLT**: jumlah rekening trader yang disinkronkan, waktu sinkron terakhir, batch terakhir, dan hitungan event hari ini. Di jam bursa, sinkron terakhir seharusnya tidak lebih dari beberapa menit.
 
-## 2. Notifikasi trade untuk pemilik order
+## 2. Arti alert
 
-`trade_notify.enabled` (Super Admin, Sistem → Relay Trade) mengirim push "Order beli BBCA match 5 lot @ 9.150" ke nasabah setiap kali order-nya match. **Sebelum dinyalakan**, pastikan notifEngine OLT tidak lagi mengirim push trade yang sama, supaya nasabah tidak menerima notifikasi ganda.
+Alert dikirim sentinel dan tampil di **Kesehatan sistem** serta di kartu Data dari OLT.
 
-## 3. Arti alert
-
-| Alert | Arti | Langkah |
+| Alert | Kapan | Langkah |
 |---|---|---|
-| `trade_relay:down` (kritis) | Relay tidak melapor lebih dari 2 menit | Cek container: `docker compose ps trade-relay`, lihat log. Healer biasanya sudah me-restart. Bila tetap mati, `docker compose restart trade-relay` |
-| `trade_relay:disconnected` (kritis) | Socket ke iProxy tertutup di jam bursa | Cek jaringan ke OLT dan apakah iProxy berjalan. Tekan **Sambung ulang** di Hub |
-| `trade_relay:silent` (peringatan) | Terhubung tetapi tidak ada paket realtime 30 menit di jam bursa | Tanyakan ke OLT apakah realtime masih diarahkan ke identity relay |
-| `trade_relay:decode_errors` | Lebih dari 1% paket rusak | Kemungkinan format paket OLT berubah. Kumpulkan contoh dari tim OLT |
-| `trade_relay:overflow` | Antrean event penuh, sebagian event terbuang | Database lambat atau mati. Cek kesehatan database |
-| `trade_relay:encrypted_no_key` | Datang paket terenkripsi tetapi kunci AES belum diatur | Isi kunci AES di Hub |
+| `trade_ingest:no_sync` (peringatan) | Fitur menyala, ada trader aktif, jam bursa, dan OLT tidak memanggil `GET /orders/accounts` lebih dari `health.trade_ingest_sync_minutes` (bawaan 10 menit) | Tanyakan ke tim OLT apakah pengirim berjalan. Pastikan API key belum dicabut, IP OLT masih sama dengan yang didaftarkan, dan layanan `integration` sehat di Kesehatan sistem |
+| `trade_ingest:invalid` (peringatan) | Fitur aktif, lebih dari 50 event tidak valid hari ini dan di atas 1% dari total | Format event dari OLT kemungkinan berubah. Minta tim OLT memeriksa `errors` di respons `POST /orders/events` (kode per event ada di aktivitas-order.md bagian 4) |
+| `trade_ingest:unfiltered` (peringatan) | Fitur aktif, lebih dari 1.000 event hari ini dibuang karena rekeningnya bukan trader, dan lebih dari separuh total | OLT tidak menyaring dengan daftar trader. Data itu tidak disimpan, tetapi membebani server. Minta OLT menyaring sesuai aktivitas-order.md bagian 2 |
 
-## 4. Sambung ulang dan restart
+Event yang dijawab `dropped` dalam jumlah kecil itu normal, misalnya tepat setelah trader dicabut dan sebelum OLT menarik daftar baru.
 
-- **Dari Hub** (Sistem → Relay Trade): tombol **Sambung ulang** atau **Restart**, wajib beralasan, maksimal satu per menit. Perintah dijalankan relay paling lambat 15 detik, dan Hub menampilkan **Selesai** setelah relay melapor.
-- **Bila Hub tidak bisa dipakai:** di server, `docker compose restart trade-relay`.
-
-## 5. Mematikan fitur
+## 3. Mematikan fitur
 
 | Kebutuhan | Langkah |
 |---|---|
-| Darurat (sementara) | Hub → Kepatuhan → Berbagi Trade → Pengaturan → matikan `trade_share.enabled`. UI di aplikasi hilang, relay berhenti meneruskan, order yang belum dilaporkan dan pengiriman yang tertunda langsung dibatalkan |
-| Hentikan notifikasi pemilik | Matikan `trade_notify.enabled` |
-| Hentikan relay saja | Kosongkan alamat iProxy di Hub |
-| Pensiun permanen | Matikan kedua pengaturan, kosongkan alamat iProxy, minta OLT menutup port dan menghapus identity relay dari tujuan realtime. Data terhapus sendiri setelah masa simpan (`trade_share.retention_days`, bawaan 30 hari) |
+| Darurat (sementara) | Hub → Kepatuhan → Berbagi Trade → Pengaturan → matikan `trade_share.enabled`. UI di aplikasi hilang, order yang belum dilaporkan dan pengiriman yang tertunda langsung dibatalkan, server membuang event baru, dan daftar trader untuk OLT menjadi kosong pada sinkron berikutnya |
+| Hentikan kiriman OLT sekarang juga | Hub → Pengaturan → API Integrasi → cabut key Berbagi Trade. Panggilan OLT dijawab `401`. Saat dinyalakan lagi, buat key baru dan serahkan ke OLT |
+| Jeda satu trader | Hub → Kepatuhan → Berbagi Trade → Trader → tangguhkan. Rekeningnya keluar dari daftar trader |
+| Pensiun permanen | Matikan `trade_share.enabled`, cabut key Berbagi Trade, dan beri tahu tim OLT supaya pengirimnya dimatikan. Data terhapus sendiri setelah masa simpan (`trade_share.retention_days`, bawaan 30 hari) |
 
-## 6. Pemeliharaan otomatis
+## 4. Pemeliharaan otomatis
 
 | Jadwal | Isi |
 |---|---|
 | `trade-share-tick` setiap 30 detik | Menentukan order selesai atau sebagian, membuat aktivitas, mengirim notifikasi ke pelanggan |
-| `trade-share-maintenance` setiap 15 menit | Kedaluwarsakan permintaan langganan, akhiri penangguhan yang lewat batas, segarkan status rekening, hapus data lewat masa simpan, buat penanda pemantauan |
+| `trade-share-maintenance` setiap 15 menit | Kedaluwarsakan permintaan langganan, akhiri penangguhan yang lewat batas, segarkan status rekening, hapus data lewat masa simpan, buat penanda pemantauan. Penghitung harian disimpan 400 hari |
 
-## 7. Pengecekan cepat (psql, Super Admin)
+## 5. Pengecekan cepat (psql, Super Admin)
+
+Status sinkron dan batch terakhir dari OLT:
 
 ```sql
-select instance, connected, state, last_realtime_at, counters ->> 'received' as received,
-       counters ->> 'forwarded_fill' as fills, counters ->> 'decode_errors' as errors
-from private.trade_relay_status order by reported_at desc;
+select accounts_version, last_sync_at, last_batch_at,
+       now() - last_sync_at as sejak_sinkron, now() - last_batch_at as sejak_batch
+from private.trade_ingest_state;
+```
 
-select * from private.trade_relay_daily where day = (now() at time zone 'Asia/Jakarta')::date;
+Hitungan event hari ini per alasan (`events`, `batches`, `accepted`, `duplicate`, `ignored`, `invalid`, `not_shared`, `board_not_shared`, `stock_excluded`):
+
+```sql
+select metric, count
+from private.trade_ingest_daily
+where day = (now() at time zone 'Asia/Jakarta')::date
+order by metric;
+```
+
+Alert Berbagi Trade yang sedang aktif:
+
+```sql
+select * from private.health_checks_trade_ingest();
 ```

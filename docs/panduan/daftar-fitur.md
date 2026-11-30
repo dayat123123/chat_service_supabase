@@ -4,8 +4,6 @@ Ringkasan semua fitur komunitas di aplikasi nasabah, fitur Rendezvous Hub untuk 
 
 Sistem ini tidak memakai iklan pihak ketiga. Promosi ke nasabah dilakukan lewat **Banner & Popup promo** dan **Kampanye notifikasi**, keduanya diatur dari Hub.
 
-Fitur bertanda *(dijeda)* sudah ada di kode tetapi sedang disembunyikan dan bisa diaktifkan lagi bila dibutuhkan.
-
 Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di server development, jadi isinya data uji.
 
 ## 1. Aplikasi nasabah (library `rendezvous_community`)
@@ -84,7 +82,7 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | **Kill switch & versi minimum** | Fitur sosial bisa dimatikan dari server (chat CS tetap jalan), dan aplikasi bisa dipaksa update |
 | **Kustomisasi tampilan** | Tema mengikuti aplikasi OLT. Bubble chat, kartu post, badge, dan ikon bisa diganti |
 | **Analitik** | Event anonim seperti buka feed, buat post, ketuk saham, dan klik order dari sosial. Isi teks tidak pernah dikirim |
-| **Berbagi Trade** *(dijeda)* | Trader yang disetujui Kepatuhan membagikan order yang sudah match ke pelanggannya |
+| **Berbagi Trade** | Trader yang disetujui Kepatuhan membagikan order yang sudah match ke pelanggannya setelah jeda minimal 15 menit. Bawaan mati, dinyalakan Kepatuhan dari Hub |
 
 ## 2. Rendezvous Hub (web staf)
 
@@ -151,7 +149,7 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | **Dokumen hukum** | Draf S&K dan kebijakan, persetujuan sebelum terbit, dan riwayat versi |
 | **Bukti** | Karantina bukti konten untuk keperluan hukum |
 | **Akses tiket** | Kepatuhan bisa membuka tiket hanya-baca selama 12 jam, dan akses itu tercatat |
-| **Berbagi Trade** *(dijeda)* | Persetujuan trader dan pengawasan aktivitas |
+| **Berbagi Trade** | Persetujuan trader, pengawasan aktivitas, saham dan rekening dikecualikan, serta status data dari OLT |
 
 ![Ringkasan Kepatuhan](gambar/fitur/hub-compliance.jpg)
 *Ringkasan Kepatuhan: pengaduan, kasus penipuan, kasus yang belum ditinjau, dan sinyal keamanan.*
@@ -179,13 +177,12 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | **link-preview** | Membuat pratinjau tautan dengan aman |
 | **share-link** | Halaman publik tautan berbagi post (`/p/<kode>`) dengan pratinjau, tombol buka aplikasi, dan file verifikasi App Links / Universal Links |
 | **notifier** | Mengirim push ke HP lewat Firebase |
-| **integration** | API untuk sistem OLT: notifikasi transaksi dan bot resmi |
+| **integration** | API untuk sistem OLT: notifikasi transaksi, bot resmi, dan data order untuk Berbagi Trade |
 | **research** | Riset otomatis tanpa AI (saat ini laporan keuangan emiten dari XBRL bursa), diposting sebagai kartu riset setelah disetujui, dengan dokumen sumber (PDF/XLSX laporan asli) yang diperiksa antivirus |
 | **nasabah-gateway** | Jembatan aman dari Hub ke csAdmin OLT |
 | **janitor** | Membersihkan file milik akun yang dihapus |
 | **backup** | Backup otomatis database dan file, serta pemulihan ke titik waktu tertentu |
 | **sentinel, healer** | Pemantauan, alert, pemulihan otomatis container, dan data peta layanan |
-| **trade-relay** *(dijeda)* | Menerima data order match untuk Berbagi Trade |
 
 ## 4. Integrasi ke aplikasi OLT
 
@@ -199,6 +196,7 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | **API notifEngine** | `POST /integration/v1/notify/messages` untuk notifikasi transaksi, dana, pasar, info, dan promo dari sistem OLT ke nasabah, per nasabah atau siaran |
 | **Bot resmi** | `POST /integration/v1/bot/posts` agar sistem OLT bisa memposting otomatis atas nama akun resmi |
 | **Riset** | `POST /integration/v1/research` untuk mengirim data riset (saat ini XBRL laporan keuangan emiten), dan `POST /integration/v1/research/{id}/documents` untuk melampirkan PDF/XLSX laporan aslinya; hasilnya tampil sebagai kartu riset di Stream setelah disetujui staf |
+| **Berbagi Trade** | Backend OLT menarik daftar trader lewat `GET /integration/v1/orders/accounts` dan mengirim order serta trade rekening itu lewat `POST /integration/v1/orders/events` (lihat [aktivitas-order.md](../integration/aktivitas-order.md)) |
 | **Pengaduan tamu** | Tombol "Tidak bisa masuk? Hubungi CS" di halaman login memanggil `openCommunityGuestSupport` |
 | **Kill switch & update paksa** | `appVersion` dan `onUpdateRequired` agar Hub bisa memaksa update atau mematikan fitur sosial |
 | **Gateway csAdmin** | Hub memanggil csAdmin OLT dengan token Ed25519, hanya untuk endpoint `/online/*` |

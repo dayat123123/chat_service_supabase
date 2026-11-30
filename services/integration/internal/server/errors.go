@@ -16,6 +16,8 @@ const (
 	codeTooManyAuthFailures = "too_many_auth_failures"
 	codeInvalidJSON         = "invalid_json"
 	codeInvalidBatch        = "invalid_batch"
+	codeInvalidEncoding     = "invalid_encoding"
+	codeUnsupportedEncoding = "unsupported_encoding"
 	codeBodyTooLarge        = "body_too_large"
 	codeBusy                = "busy"
 	codeUnavailable         = "unavailable"
@@ -33,7 +35,9 @@ var messages = map[string]string{
 	codeRateLimited:         "Batas request per menit untuk API key ini terlampaui. Coba lagi setelah Retry-After.",
 	codeTooManyAuthFailures: "Terlalu banyak percobaan dengan API key yang salah dari alamat ini. Coba lagi nanti.",
 	codeInvalidJSON:         "Body harus satu objek JSON yang valid.",
-	codeInvalidBatch:        "Body harus memuat array messages (1–500 pesan) atau posts (1–50 postingan).",
+	codeInvalidBatch:        "Body harus memuat array sesuai endpoint: messages (1–500), posts (1–50), prices (1–1.000), atau events (1–500).",
+	codeInvalidEncoding:     "Body gzip rusak atau terpotong.",
+	codeUnsupportedEncoding: "Content-Encoding yang didukung hanya gzip.",
 	codeBodyTooLarge:        "Ukuran body melebihi batas. Pecah menjadi beberapa batch.",
 	codeBusy:                "Server sedang sibuk. Coba lagi setelah Retry-After.",
 	codeUnavailable:         "Database sedang tidak bisa dihubungi. Coba lagi setelah Retry-After.",

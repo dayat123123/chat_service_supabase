@@ -6,6 +6,25 @@ Dokumen ini merangkum seluruh keputusan diskusi 15 Nov 2026 dan menjadi acuan pe
 
 **Progres (15 Nov 2026):** tahap 1–8 dikerjakan di cabang `feat/berbagi-trade` (belum di-commit): migrasi 0160–0164 dan tes 137–141, relay `services/trade-relay` dengan tiruan iProxy, Hub, dan library. Runbook: [operasional.md](operasional.md). Tahap 9 (UAT bersama OLT) menunggu pembukaan port iProxy dan frame contoh dari OLT.
 
+## Perubahan 30 November 2026: sumber data lewat API integrasi
+
+Fitur ini dilanjutkan (sebelumnya dijeda sejak 15 November 2026), dengan sumber data yang berbeda. Relay ZeroMQ ke iProxy tidak dipakai lagi. **OLT yang mengirim data** ke API integrasi kita, sehingga server kita tidak pernah membuka koneksi ke OLT.
+
+| Hal | Sekarang |
+|---|---|
+| Sumber data | Backend OLT memanggil `GET /integration/v1/orders/accounts` (daftar `cust_id` trader aktif, sekitar sekali per menit dengan `If-None-Match`, jawaban `304` bila tidak berubah) dan `POST /integration/v1/orders/events` (batch 1–500 event `order` atau `trade`, boleh gzip) |
+| Penyaringan | OLT menyaring dengan daftar trader sebelum mengirim, supaya beban server kita paling kecil. Server tetap memeriksa ulang setiap event |
+| Autentikasi | API key integrasi dengan izin **Aktivitas order** (`order_events`), dibuat Super Admin di Hub, Pengaturan → API Integrasi |
+| Logika di server | Sama dengan sebelumnya: aturan transisi status order (5.4.1), jeda, penggabungan, fan-out, saham dikecualikan, board, sembunyikan harga/lot. Nomor order dan trade hanya disimpan sebagai hash |
+| Database | Migrasi `0221_order_events_api.sql`, RPC `public.integration_order_accounts` dan `public.integration_order_events` (service_role, dipanggil layanan `integration` 0.5.0). Penghitung harian `private.trade_relay_daily` menjadi `private.trade_ingest_daily`, status sinkron di `private.trade_ingest_state`. Tes pgTAP `139_trade_ingest_test.sql` dan `197_order_events_api_test.sql` |
+| Alert | `trade_ingest:no_sync`, `trade_ingest:invalid`, `trade_ingest:unfiltered` (lihat [operasional.md](operasional.md)) |
+| Hub | Menu Berbagi Trade tampil lagi. Kartu **Data dari OLT** di tab Pemantauan. Izin staf tinggal `trade_share.review` dan `trade_share.manage` |
+| Kontrak untuk OLT | [docs/integration/aktivitas-order.md](../integration/aktivitas-order.md) |
+
+Yang dihapus: `services/trade-relay` dan simulator `dummy-iproxy`, entri compose/stack/CI dan variabel `TRADE_RELAY_*` / `DUMMY_IPROXY_*`, Hub Pengaturan → Relay Trade dan Sistem → Relay Trade, izin `trade_relay.operate`, notifikasi trade ke pemilik order (`trade_notify.enabled`, push `olt.trade.matched`; push Trade Confirmation tetap urusan notifEngine OLT), pengaturan `health.trade_relay_stale_seconds` dan `health.trade_relay_silent_minutes`, alert `trade_relay:*`, tabel `private.trade_relay_config`, `private.trade_relay_status`, `private.trade_notify_receipts`, RPC `trade_relay_config/events/status`, `cs_api.trade_relay_*`, `cs_api.trade_notify_set_enabled`, serta rahasia Vault `trade_relay.aes_key` / `trade_relay.aes_iv`.
+
+**Bagian yang tidak berlaku lagi** dan disimpan hanya sebagai riwayat desain: bagian 4 "Lokasi relay", 5.8 (notifikasi ke pemilik order), seluruh bagian 7 (relay, protokol `CIPackage`, AES, Snappy, perintah dari Hub, dependensi ZMQ), baris relay di tabel bagian 8.3, 8.5, 10.2, 10.3, 11, 12, 13, dan 16, permintaan ke OLT soal port iProxy dan identity, serta izin `trade_relay.operate`. Penyebutan "paket realtime order/trade" di bagian 5 kini berarti event `order` / `trade` dari API.
+
 ## 1. Ringkasan
 
 Nasabah yang disetujui Kepatuhan (selanjutnya **trader**) dapat membagikan trade yang sudah **done (match)** di rekeningnya. Nasabah lain yang berlangganan (selanjutnya **pelanggan**) menerima notifikasi seperti:
@@ -14,13 +33,13 @@ Nasabah yang disetujui Kepatuhan (selanjutnya **trader**) dapat membagikan trade
 
 Fitur ini **hanya informasi**. Tidak ada order otomatis, tidak ada tombol "ikuti order", dan pelanggan bertransaksi sendiri lewat aplikasi OLT seperti biasa.
 
-Seluruh logika ada di service kita. Satu-satunya titik ke OLT adalah **relay** yang mendengarkan realtime order dan trade dari iProxy OLT secara pasif dan hanya membaca, dengan cara yang sama seperti proses OLT `clientOrdersRealtimeMME`. Fitur ini bisa dimatikan kapan saja dari web tanpa rilis ulang aplikasi OLT dan tanpa perubahan apa pun di sisi OLT.
+Seluruh logika ada di service kita. Sejak 30 November 2026 satu-satunya titik dengan OLT adalah **API integrasi**: backend OLT menarik daftar rekening trader dan mengirim event order dan trade milik rekening itu (kontrak: [aktivitas-order.md](../integration/aktivitas-order.md)). Server kita tidak memanggil OLT. Fitur ini bisa dimatikan kapan saja dari web tanpa rilis ulang aplikasi OLT; saat mati, daftar trader kosong sehingga OLT tidak mengirim apa pun.
 
 ### Tujuan
 
 1. Nasabah dapat mengikuti aktivitas trade nasabah lain secara transparan dan terkendali.
 2. Kepatuhan memegang kendali penuh: persetujuan, penangguhan, pencabutan, pengaturan global, tombol darurat, dan pemantauan.
-3. Tidak ada ketergantungan baru ke OLT selain relay yang pasif.
+3. Tidak ada koneksi keluar dari server kita ke OLT. OLT hanya memanggil API integrasi.
 4. Data yang keluar dari jaringan OLT seminimal mungkin dan hanya untuk rekening yang sudah disetujui.
 
 ### Di luar cakupan
@@ -41,11 +60,12 @@ Seluruh logika ada di service kita. Satu-satunya titik ke OLT adalah **relay** y
 | Trader | Profil yang disetujui Kepatuhan untuk membagikan trade |
 | Pelanggan | Profil yang berlangganan notifikasi trade dari seorang trader |
 | Rekening | `custId` di OLT, di server kita `cust_id` pada `private.account_links` |
-| Update order | Satu paket realtime order (`0x0022` / `0x0023`) yang membawa status, harga, dan volume terbaru sebuah order |
-| Fill | Satu paket realtime trade (`0x0024`), yaitu satu kejadian match dari sebuah order. Saat match sebagian, order tetap berstatus open |
+| Update order | Satu event `order` dari OLT (dulu paket realtime `0x0022` / `0x0023`) yang membawa status, harga, dan volume terbaru sebuah order |
+| Fill | Satu event `trade` dari OLT (dulu paket realtime `0x0024`), yaitu satu kejadian match dari sebuah order. Saat match sebagian, order tetap berstatus open |
 | Aktivitas | Satu order milik trader yang sudah selesai (penuh atau sebagian) dan dikirim sebagai satu notifikasi |
-| Relay | Service baru `trade-relay` yang terhubung ke iProxy OLT seperti `clientOrdersRealtimeMME` dan meneruskan update order serta fill yang lolos saring |
-| `clientOrdersRealtimeMME` | Proses OLT yang menjadi acuan cara relay menerima realtime dari iProxy. Relay tidak terhubung ke proses ini |
+| Pengirim OLT | Proses di backend OLT yang menarik daftar trader dan mengirim event lewat API integrasi (sejak 30 Nov 2026) |
+| Relay | Service `trade-relay` yang dulu terhubung ke iProxy OLT. **Dihapus 30 Nov 2026** |
+| `clientOrdersRealtimeMME` | Proses OLT yang dulu menjadi acuan cara relay menerima realtime dari iProxy. Tidak dipakai lagi |
 | Jeda | Waktu tunggu sejak trade terjadi sampai notifikasi boleh dikirim |
 | Tombol darurat | Pengaturan global yang mematikan seluruh fitur seketika |
 
@@ -58,26 +78,27 @@ Seluruh logika ada di service kita. Satu-satunya titik ke OLT adalah **relay** y
 5. Harga dan lot **ditampilkan secara bawaan**. Trader boleh menyembunyikan masing-masing secara terpisah. Kepatuhan bisa memaksa keduanya tersembunyi untuk semua orang.
 6. Beli **dan** jual selalu dibagikan dua-duanya. Trader tidak bisa memilih salah satu.
 7. Jeda minimum ditetapkan server (bawaan 15 menit). Trader hanya boleh memilih jeda lebih lama.
-8. Sumber data adalah paket realtime **order dan trade** dari iProxy OLT, diterima dengan cara yang sama seperti `clientOrdersRealtimeMME`. Status, lot order, dan harga order dari paket order. Volume match dari paket trade, karena saat match sebagian order tetap berstatus open. Satu order menghasilkan satu notifikasi saat order selesai, bukan per match, supaya match sebagian tidak menghasilkan informasi yang salah. Pemetaan rekening ke profil memakai `private.account_links` yang sudah ada.
-9. Relay berjalan sebagai **container sendiri di server kita**, sama seperti container lain (diputuskan 15 Nov 2026). OLT membuka port iProxy untuk server kita. Konfigurasinya dikelola dari Hub, dan relay bisa disambung ulang atau di-restart dari Hub oleh staf berizin.
+8. Sumber data adalah paket realtime **order dan trade** dari iProxy OLT, diterima dengan cara yang sama seperti `clientOrdersRealtimeMME`. Status, lot order, dan harga order dari paket order. Volume match dari paket trade, karena saat match sebagian order tetap berstatus open. Satu order menghasilkan satu notifikasi saat order selesai, bukan per match, supaya match sebagian tidak menghasilkan informasi yang salah. Pemetaan rekening ke profil memakai `private.account_links` yang sudah ada. *(30 Nov 2026: data yang sama kini dikirim OLT sebagai event `order` dan `trade` lewat API integrasi.)*
+9. Data diterima lewat API integrasi (diputuskan 30 Nov 2026, menggantikan relay container yang terhubung ke port iProxy OLT): OLT memanggil API integrasi dengan API key izin Berbagi Trade, dan menyaring dengan daftar trader sebelum mengirim.
 10. Tombol darurat di Hub mematikan seluruh fitur, termasuk menyembunyikan UI di library.
 
 ## 4. Arsitektur
 
+Diagram ini diperbarui 30 Nov 2026 (sumber data lewat API integrasi).
+
 ```
  Jaringan OLT          │  Server kita (satu compose project)
                        │
- ┌────────┐  ZMQ       │  ┌─────────────┐  RPC service_role  ┌──────────────┐
- │ iProxy │ ───────────┼─▶│ trade-relay │ ─────────────────▶ │  PostgREST   │
- └────────┘  port      │  │ (container) │ ◀── config,        │  + Postgres  │
-     │       dibuka    │  └─────────────┘     perintah       └──────┬───────┘
-     │       untuk IP  │        ▲ diawasi healer                    │ cron jeda,
-     │       server    │        │ + sentinel                        │ gabung, fan-out
-     │       kita      │                                            ▼
-     ▼                 │  ┌──────────┐  push   ┌──────────────┐     │
- ┌────────────┐        │  │ notifier │◀────────│ push_enqueue │◀────┤
- │ notifEngine│ tetap  │  └──────────┘         └──────────────┘     │
- └────────────┘ seperti│                                            │
+ ┌──────────────┐ HTTPS│  ┌─────────────┐  RPC service_role  ┌──────────────┐
+ │ pengirim OLT │ ─────┼─▶│ integration │ ─────────────────▶ │  PostgREST   │
+ │ (saring per  │      │  │  (gateway)  │                    │  + Postgres  │
+ │ daftar       │      │  └─────────────┘                    └──────┬───────┘
+ │ trader)      │      │   GET  /integration/v1/orders/accounts      │ cron jeda,
+ └──────────────┘      │   POST /integration/v1/orders/events        │ gabung, fan-out
+                       │                                            ▼
+ ┌────────────┐        │  ┌──────────┐  push   ┌──────────────┐     │
+ │ notifEngine│ tetap  │  │ notifier │◀────────│ push_enqueue │◀────┤
+ └────────────┘ seperti│  └──────────┘         └──────────────┘     │
                 sekarang  ┌──────────────┐  RPC                     │
                        │  │ Hub (web CS) │◀────────────────────────▶│
                        │  └──────────────┘                          │
@@ -91,17 +112,16 @@ Seluruh logika ada di service kita. Satu-satunya titik ke OLT adalah **relay** y
 
 | Komponen | Status | Peran |
 |---|---|---|
-| `services/trade-relay` | **Baru** | Terhubung ke iProxy sebagai DEALER seperti `clientOrdersRealtimeMME`, decode, saring rekening yang disetujui, kecilkan data, simpan lewat RPC, laporkan status, jalankan perintah dari Hub |
-| Database | Migrasi baru 0160–0164 | Semua aturan, status, jeda, penggabungan, fan-out, audit, pengaturan |
-| `services/integration` | Tidak diubah | Relay tidak lewat gateway karena berada di jaringan internal yang sama dengan PostgREST |
+| `services/trade-relay` | **Dihapus 30 Nov 2026** | Dulu terhubung ke iProxy sebagai DEALER seperti `clientOrdersRealtimeMME`. Digantikan API integrasi |
+| Database | Migrasi 0160–0164, lalu 0221 | Semua aturan, status, jeda, penggabungan, fan-out, audit, pengaturan. 0221 menambah penerimaan lewat API integrasi dan menghapus objek relay |
+| `services/integration` | Diubah (0.5.0) | `GET /integration/v1/orders/accounts` dan `POST /integration/v1/orders/events` untuk OLT, izin key `order_events`, body gzip |
 | `services/notifier` | Tidak diubah | Mengirim push dari `private.push_enqueue` seperti biasa |
-| `services/sentinel` | Aturan alert baru (di database) | Alert relay mati, tidak terhubung, atau tidak ada paket di jam bursa |
-| `services/healer` | Tidak diubah | Relay diberi label `olt.autoheal=true`, jadi ikut di-restart otomatis bila unhealthy |
-| Hub (`rendezvous_hub`) | Diubah | Menu Kepatuhan "Berbagi Trade" dan menu Sistem "Relay Trade" |
+| `services/sentinel` | Aturan alert baru (di database) | Alert `trade_ingest:*`: OLT berhenti sinkron, banyak event tidak valid, atau OLT tidak menyaring |
+| Hub (`rendezvous_hub`) | Diubah | Menu Kepatuhan "Berbagi Trade" dengan kartu Data dari OLT, izin Aktivitas order di API Integrasi |
 | Library (`rendezvous_community`) | Diubah (1.28.0) | Pengaturan berbagi, pengajuan, lonceng langganan, notifikasi trade, halaman langganan |
-| `dummy-iproxy` (`services/trade-relay/cmd/dummy-iproxy`) | **Baru, hanya dev** | Meniru iProxy (ROUTER) dan mengirim paket `CIPackage` order dan trade sintetis, termasuk yang terkompresi dan terenkripsi, untuk pengujian lokal. Komponen terpisah, kode dummy-olt tidak diubah |
+| `dummy-iproxy` | **Dihapus 30 Nov 2026** | Dulu simulator iProxy untuk dev |
 
-### Lokasi relay (diputuskan)
+### Lokasi relay (tidak berlaku sejak 30 Nov 2026)
 
 Relay berjalan di server kita sebagai service di `docker/compose.yml`, sama seperti notifier, janitor, dan service lain. OLT membuka port iProxy (bawaan 9990) khusus untuk alamat IP server kita, dan mengarahkan realtime ke identity relay.
 
@@ -139,7 +159,7 @@ Konsekuensi yang diterima:
 3. Reviewer **menyetujui** atau **menolak**. Menolak wajib memberi alasan.
 4. Bila mode empat mata diaktifkan (pengaturan `trade_share.four_eyes`, bawaan mati), persetujuan dari staf pertama menjadi usulan dan baru berlaku setelah staf kedua yang berbeda menyetujui.
 5. Trader mendapat notifikasi in-app dan push berisi hasil dan alasannya.
-6. Saat disetujui, status menjadi `active` dan rekening masuk daftar yang ditarik relay paling lambat satu siklus tarik (bawaan 15 detik).
+6. Saat disetujui, status menjadi `active` dan rekening masuk daftar trader yang ditarik pengirim OLT pada sinkron berikutnya (sekitar sekali per menit, `GET /integration/v1/orders/accounts`).
 
 ### 5.3 Pelanggan berlangganan
 
@@ -151,6 +171,8 @@ Konsekuensi yang diterima:
 4. Pelanggan bisa membisukan, berhenti berlangganan, atau membatalkan permintaan kapan saja.
 
 ### 5.4 Order dan trade terjadi
+
+*Sejak 30 Nov 2026 kedua paket di bawah datang sebagai event `order` dan `trade` lewat `POST /integration/v1/orders/events`, sudah disaring OLT per daftar trader. Langkah 1–2 (relay) tidak berlaku; langkah 3 dijalankan `public.integration_order_events`.*
 
 Sumber datanya iProxy OLT, diterima seperti `clientOrdersRealtimeMME` (bagian 7.2). Relay **menggabungkan** dua paket per order, dicocokkan lewat `orderId` + `custId`:
 
@@ -259,9 +281,11 @@ Aturan tambahan:
 | Rekening tertaut ke profil kedua | Rekening itu diblokir dari berbagi, update order dibuang, dan Kepatuhan mendapat penanda untuk ditinjau |
 | Pelanggan berhenti mengikuti trader, memblokir, atau diblokir | Langganan berakhir |
 | Akun trader atau pelanggan dihapus | Semua data fitur ini ikut terhapus (bagian 8.6) |
-| **Tombol darurat dimatikan** | Relay berhenti meneruskan, server menolak update order baru, semua order yang belum dilaporkan dibatalkan, job fan-out berhenti, dan UI di library tersembunyi |
+| **Tombol darurat dimatikan** | Daftar trader untuk OLT menjadi kosong, server membuang update order baru, semua order yang belum dilaporkan dibatalkan, job fan-out berhenti, dan UI di library tersembunyi |
 
 ### 5.8 Notifikasi order milik nasabah sendiri
+
+*Dihapus 30 Nov 2026 bersama relay. Push Trade Confirmation ke pemilik order tetap dikirim notifEngine OLT.*
 
 Ditambahkan atas permintaan pemilik produk 15 Nov 2026. Relay yang sama juga mengirim push ke **nasabah pemilik order**, seperti "Trade Confirmation" di notifEngine OLT. Bagian ini terpisah dari berbagi trade:
 
@@ -385,6 +409,8 @@ Pemeriksaan otomatis hanya mengurangi pengajuan yang pasti ditolak. Keputusan te
 ```
 
 ## 7. Relay (`services/trade-relay`)
+
+*Seluruh bagian 7 tidak berlaku sejak 30 Nov 2026. Relay dihapus dan data diterima lewat API integrasi ([aktivitas-order.md](../integration/aktivitas-order.md)). Isi di bawah disimpan sebagai riwayat desain.*
 
 ### 7.1 Ringkas
 
@@ -682,6 +708,8 @@ Syarat & Ketentuan Berbagi Trade dan pernyataan risiko dikelola di menu dokumen 
 
 ### 10.2 Menu Sistem → Relay Trade
 
+*Dihapus 30 Nov 2026. Status data dari OLT kini tampil di kartu **Data dari OLT** (Berbagi Trade → Pemantauan).*
+
 | Bagian | Isi | Izin |
 |---|---|---|
 | Status | Terhubung / putus, versi, instance, waktu paket terakhir, penghitung per menit, error terakhir, waktu status terakhir | Lihat: Super Admin dan pemegang izin operasi relay |
@@ -698,9 +726,11 @@ Relay juga tampil di **Kesehatan sistem** yang sudah ada (heartbeat, restart oto
 |---|---|
 | `trade_share.review` | Meninjau pengajuan, menangguhkan, mencabut, mengaktifkan kembali, meninjau penanda |
 | `trade_share.manage` | Pengaturan, tombol darurat, daftar dikecualikan, ekspor |
-| `trade_relay.operate` | Melihat status relay dan menjalankan Sambung ulang / Restart. Cocok untuk staf IT jaga yang bukan Super Admin |
+| `trade_relay.operate` | Dihapus 30 Nov 2026 (dulu: melihat status relay dan menjalankan Sambung ulang / Restart) |
 
 ## 11. Deployment dan operasional
+
+*Bagian 11.1, 11.2, dan 11.4 menggambarkan relay dan tidak berlaku sejak 30 Nov 2026. Runbook yang berlaku: [operasional.md](operasional.md).*
 
 ### 11.1 Container
 
@@ -763,6 +793,8 @@ Tidak ada yang dipasang di sistem OLT, jadi tidak ada sisa di sana selain aturan
 | UAT bersama OLT | Relay terhubung ke iProxy UAT OLT dengan identity sendiri, dipastikan `clientOrdersRealtimeMME`, websocket, dan notifEngine OLT tetap normal, serta notifikasi order penuh, sebagian, ditarik, dan amend sesuai kenyataan |
 
 ## 13. Yang perlu didapat dari OLT
+
+**Sejak 30 Nov 2026** yang perlu dari OLT hanya membangun pengirim sesuai [aktivitas-order.md](../integration/aktivitas-order.md): menarik daftar trader dengan `GET /integration/v1/orders/accounts`, menyaring event dengan daftar itu, lalu mengirim batch (≤ 1 detik atau 500 event, gzip) ke `POST /integration/v1/orders/events` memakai API key izin Berbagi Trade dari IP yang didaftarkan. OLT tidak perlu membuka port iProxy, mendaftarkan identity, atau berbagi kunci AES. Isi di bawah adalah catatan saat masih memakai relay.
 
 Sebagian besar sudah terjawab dari source OLT (bagian 7.2).
 

@@ -33,7 +33,7 @@ docker inspect olt-social-rest-1 --format "{{json .State.Health}}"
 | `single` | Satu server produksi | [compose.prod.yml](../../docker/compose.prod.yml) |
 | `cluster` | Beberapa server (Docker Swarm) | [stack.cluster.yml](../../docker/stack.cluster.yml) |
 
-Ada juga **compose profiles** untuk service yang tidak ikut `make up` bawaan: `cs` (Hub), `tools`, dan `trade-relay` (fitur yang dijeda).
+Ada juga **compose profiles** untuk service yang tidak ikut `make up` bawaan: `cs` (Hub) dan `tools`.
 
 ## 8.3 Jalan sebuah request
 

@@ -6,8 +6,8 @@ update cs.cs_settings set value = '2' where key = 'trade_share.review_subscriber
 delete from private.trade_sharers;
 delete from private.trade_activities;
 delete from private.trade_share_flags;
-delete from private.trade_relay_status;
-update private.trade_relay_config set iproxy_addr = null;
+delete from private.trade_ingest_daily;
+update private.trade_ingest_state set last_sync_at = null, last_batch_at = null;
 
 select tests.create_user('tcp_budi') as budi \gset
 select tests.create_user('tcp_sari') as sari \gset
@@ -77,19 +77,21 @@ select is((select report_state from private.trade_orders where order_ref = repea
   'Tombol darurat langsung membatalkan order yang belum dilaporkan');
 update cs.cs_settings set value = 'true' where key = 'trade_share.enabled';
 
-update private.trade_relay_config set iproxy_addr = 'tcp://10.0.0.5:9990';
-select ok(exists (select 1 from private.health_checks_trade_relay() where key = 'trade_relay:down'),
-  'Relay yang dikonfigurasi tetapi tidak melapor memicu alert');
-insert into private.trade_relay_status (instance, connected, counters, reported_at)
-values ('relay-1', true, '{"received": 1000, "decode_errors": 200}', now());
-select ok(not exists (select 1 from private.health_checks_trade_relay() where key = 'trade_relay:down'),
-  'Alert relay mati hilang setelah relay melapor');
-select ok(exists (select 1 from private.health_checks_trade_relay() where key = 'trade_relay:decode_errors'),
-  'Lonjakan paket rusak memicu alert');
-select ok(exists (select 1 from private.health_current() where key = 'trade_relay:decode_errors'),
-  'Alert relay masuk laporan Kesehatan sistem');
-update private.trade_relay_config set iproxy_addr = null;
-select ok(not exists (select 1 from private.health_checks_trade_relay()), 'Relay yang belum dikonfigurasi tidak memicu alert');
+select is(exists (select 1 from private.health_checks_trade_ingest() where key = 'trade_ingest:no_sync'),
+  cs.is_market_hours(now()), 'OLT yang belum pernah sinkron memicu alert di jam bursa');
+update private.trade_ingest_state set last_sync_at = now() where singleton;
+select ok(not exists (select 1 from private.health_checks_trade_ingest() where key = 'trade_ingest:no_sync'),
+  'Alert sinkron hilang setelah OLT mengambil daftar trader');
+insert into private.trade_ingest_daily (day, metric, count) values
+  ((now() at time zone 'Asia/Jakarta')::date, 'events', 3000),
+  ((now() at time zone 'Asia/Jakarta')::date, 'invalid', 200),
+  ((now() at time zone 'Asia/Jakarta')::date, 'not_shared', 2000);
+select ok(exists (select 1 from private.health_checks_trade_ingest() where key = 'trade_ingest:invalid'),
+  'Banyak event tidak valid memicu alert');
+select ok(exists (select 1 from private.health_checks_trade_ingest() where key = 'trade_ingest:unfiltered'),
+  'OLT yang tidak menyaring nasabah memicu alert');
+select ok(exists (select 1 from private.health_current() where key = 'trade_ingest:invalid'),
+  'Alert data trade masuk laporan Kesehatan sistem');
 
 select tests.authenticate_as(:'budi');
 select ok(public.export_my_data() ? 'trade_share', 'Ekspor data pribadi memuat data berbagi trade');

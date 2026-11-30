@@ -31,24 +31,30 @@ insert into private.push_devices (user_id, token, platform, locale) values
   (:'dodi', 'token-dodi-0123456789abcdef', 'ios', 'en'),
   (:'eko', 'token-eko-01234567890abcdef', 'android', 'id');
 
-create function pg_temp.h(p text) returns text language sql as $$ select encode(sha256(convert_to(p, 'UTF8')), 'hex') $$;
+select tests.create_agent('Kunci Trade', '{cs_super_admin}', '{}') as keyadmin \gset
+select tests.authenticate_agent(:'keyadmin');
+select set_config('tests.trade_key', cs_api.integration_key_create('Order OLT', '{order_events}', null, '{}', 600) ->> 'id',
+                  false) as tkey \gset
+reset role;
+
+create function pg_temp.h(p text) returns text language sql as $$ select private.trade_hash(array['order', p, 'DB1']) $$;
 create function pg_temp.ord(p_order text, p_status text, p_price integer, p_shares bigint, p_remain bigint,
                             p_traded bigint, p_day date default (now() at time zone 'Asia/Jakarta')::date)
 returns jsonb language sql as $$
-  select jsonb_build_object('kind', 'order', 'cust_id', 'DB1', 'order_ref', pg_temp.h(p_order),
-                            'seq', pg_temp.h(p_order || p_status || p_price || p_remain || p_traded),
+  select jsonb_build_object('type', 'order', 'cust_id', 'DB1', 'order_id', p_order,
                             'status', p_status, 'stock', 'BBCA', 'side', 'buy', 'board', 'RG',
                             'order_date', p_day, 'order_shares', p_shares, 'remain_shares', p_remain,
-                            'traded_shares', p_traded, 'order_price', p_price)
+                            'traded_shares', p_traded, 'price', p_price)
 $$;
 create function pg_temp.fill(p_order text, p_trade text, p_price integer, p_shares bigint)
 returns jsonb language sql as $$
-  select jsonb_build_object('kind', 'fill', 'cust_id', 'DB1', 'order_ref', pg_temp.h(p_order),
-                            'key', pg_temp.h(p_trade), 'stock', 'BBCA', 'side', 'buy', 'board', 'RG',
-                            'traded_at', now(), 'shares', p_shares, 'price', p_price)
+  select jsonb_build_object('type', 'trade', 'cust_id', 'DB1', 'order_id', p_order, 'trade_id', p_trade,
+                            'stock', 'BBCA', 'side', 'buy', 'board', 'RG',
+                            'traded_at', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                            'shares', p_shares, 'price', p_price)
 $$;
 create function pg_temp.send(variadic p_events jsonb[]) returns jsonb language sql as $$
-  select public.trade_relay_events('test-relay', to_jsonb(p_events))
+  select public.integration_order_events(current_setting('tests.trade_key')::uuid, to_jsonb(p_events))
 $$;
 create function pg_temp.age(p_order text) returns void language sql as $$
   update private.trade_orders set last_change_at = now() - interval '16 minutes' where order_ref = pg_temp.h(p_order)
@@ -161,7 +167,7 @@ reset role;
 select ok(exists (select 1 from public.notifications where user_id = :'budi' and type = 'trade_share'
                    and payload ->> 'action' = 'suspended'), 'Trader menerima notifikasi penangguhan');
 select pg_temp.send(pg_temp.ord('F7', 'open', 100, 100, 100, 0)) as s9 \gset
-select is(pg_temp.send(pg_temp.fill('F7', 'T8', 100, 100)) #>> '{results,0,reason}', 'not_shared',
+select is(pg_temp.send(pg_temp.fill('F7', 'T8', 100, 100)) ->> 'dropped', '1',
   'Trader yang ditangguhkan tidak menerima data baru');
 
 update private.trade_sharers set status = 'active', suspended_until = null where profile_id = :'budi';

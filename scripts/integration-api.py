@@ -14,6 +14,8 @@ SCOPES = {
     ('post', '/integration/v1/notify/messages'): 'notify',
     ('post', '/integration/v1/bot/posts'): 'bot_post',
     ('post', '/integration/v1/market/daily-prices'): 'market_data',
+    ('post', '/integration/v1/orders/events'): 'order_events',
+    ('get', '/integration/v1/orders/accounts'): 'order_events',
     ('get', '/integration/v1/system/health'): 'health_read',
     ('get', '/integration/v1/system/nodes'): 'health_read',
     ('post', '/integration/v1/research'): 'research',
@@ -25,6 +27,7 @@ GUIDES = {
     'notify': 'docs/integration/README.md',
     'bot_post': 'docs/integration/README.md',
     'market_data': 'docs/integration/harga-pasar.md',
+    'order_events': 'docs/integration/aktivitas-order.md',
     'health_read': 'docs/integration/kesehatan-sistem.md',
     'research': 'docs/integration/riset.md',
 }
@@ -165,6 +168,156 @@ MARKET_SCHEMAS = {
 }
 
 
+ORDER_EVENTS_PATH = {
+    'post': {
+        'tags': ['Aktivitas order'],
+        'operationId': 'orderEvents',
+        'summary': 'Kirim event order dan trade trader',
+        'description': (
+            'Dikirim backend OLT setiap kali status order berubah (order baru, amend, withdraw, ditolak, match) dan '
+            'setiap kejadian match, hanya untuk `cust_id` yang ada di '
+            'daftar `GET /orders/accounts`. Kumpulkan per batch (mis. tiap 1 detik atau sampai 500 event) dan boleh '
+            'dikompres dengan `Content-Encoding: gzip`. Urutan event boleh acak dan kirim ulang aman: server '
+            'menyusun status order sendiri, mengabaikan event lama, dan tidak menghitung trade yang sama dua kali. '
+            'Event yang tidak valid dilaporkan per indeks tanpa menggagalkan event lain.'),
+        'security': [{'integrationKey': []}],
+        'requestBody': {
+            'required': True,
+            'content': {'application/json': {
+                'schema': {'type': 'object', 'required': ['events'], 'properties': {
+                    'events': {'type': 'array', 'minItems': 1, 'maxItems': 500,
+                               'items': {'oneOf': [{'$ref': '#/components/schemas/OrderEvent'},
+                                                   {'$ref': '#/components/schemas/OrderTradeEvent'}]}}}},
+                'example': {'events': [
+                    {'type': 'order', 'cust_id': 'A1234', 'order_id': '20261130-000123', 'order_date': '2026-11-30',
+                     'stock': 'BBCA', 'side': 'buy', 'board': 'RG', 'status': 'open', 'price': 9150,
+                     'order_shares': 2500, 'remain_shares': 1500, 'traded_shares': 1000},
+                    {'type': 'trade', 'cust_id': 'A1234', 'order_id': '20261130-000123', 'trade_id': '884120',
+                     'stock': 'BBCA', 'side': 'buy', 'board': 'RG', 'price': 9150, 'shares': 1000,
+                     'traded_at': '2026-11-30T09:15:02+07:00'}]},
+            }},
+        },
+        'responses': {
+            '200': {'description': 'Ringkasan event', 'content': {'application/json': {
+                'schema': {'$ref': '#/components/schemas/OrderEventsResult'},
+                'example': {'received': 2, 'accepted': 2, 'duplicate': 0, 'ignored': 0, 'dropped': 0, 'invalid': 0,
+                            'errors': []},
+            }}},
+            **{code: {'$ref': '#/components/responses/GatewayError'}
+               for code in ('400', '401', '403', '413', '415', '429', '503')},
+        },
+    }
+}
+
+ORDER_ACCOUNTS_PATH = {
+    'get': {
+        'tags': ['Aktivitas order'],
+        'operationId': 'orderAccounts',
+        'summary': 'Daftar rekening trader yang order-nya perlu dikirim',
+        'description': (
+            'Panggil di latar sekitar sekali per menit dan simpan hasilnya di memori. Kirim `If-None-Match` berisi '
+            '`ETag` dari jawaban sebelumnya; bila daftar belum berubah, server menjawab `304` tanpa body. Bila '
+            'panggilan gagal, tetap pakai daftar terakhir. Panggilan ini juga menjadi tanda bahwa pengirim OLT masih '
+            'aktif (alert `trade_ingest:no_sync` di jam bursa bila berhenti lebih dari 10 menit).'),
+        'security': [{'integrationKey': []}],
+        'parameters': [{'name': 'If-None-Match', 'in': 'header', 'required': False,
+                        'description': 'ETag dari jawaban sebelumnya, mis. `"42"`',
+                        'schema': {'type': 'string'}}],
+        'responses': {
+            '200': {'description': 'Daftar lengkap',
+                    'headers': {'ETag': {'description': 'Versi daftar, kirim balik di If-None-Match',
+                                         'schema': {'type': 'string'}}},
+                    'content': {'application/json': {
+                        'schema': {'$ref': '#/components/schemas/OrderAccounts'},
+                        'example': {'version': 42, 'changed': True, 'enabled': True, 'boards': ['RG'],
+                                    'accounts': ['A1234', 'B5678']},
+                    }}},
+            '304': {'description': 'Daftar tidak berubah sejak versi di If-None-Match. Tanpa body.'},
+            **{code: {'$ref': '#/components/responses/GatewayError'}
+               for code in ('401', '403', '429', '503')},
+        },
+    }
+}
+
+ORDER_COMMON = {
+    'cust_id': {'type': 'string', 'pattern': '^[A-Za-z0-9._-]{1,32}$',
+                'description': 'Kode nasabah, sama dengan di token sosial. Huruf kecil disamakan dengan huruf besar'},
+    'order_id': {'type': 'string', 'minLength': 1, 'maxLength': 64,
+                 'description': 'Nomor order OLT, unik per nasabah. Angka juga diterima'},
+    'stock': {'type': 'string', 'pattern': '^[A-Z0-9-]{1,12}$'},
+    'side': {'type': 'string', 'enum': ['buy', 'sell']},
+    'board': {'type': 'string', 'pattern': '^[A-Z]{1,6}$', 'description': 'Mis. RG, NG, TN'},
+}
+
+ORDER_SCHEMAS = {
+    'OrderEvent': {
+        'type': 'object',
+        'required': ['type', 'cust_id', 'order_id', 'stock', 'side', 'board', 'status', 'order_shares',
+                     'remain_shares', 'traded_shares'],
+        'properties': {
+            'type': {'type': 'string', 'enum': ['order']},
+            **ORDER_COMMON,
+            'status': {'type': 'string',
+                       'enum': ['open', 'matched', 'amending', 'amended', 'withdrawing', 'withdrawn', 'rejected'],
+                       'description': 'Kode OLT: 0 rejected, 1 open, 2 matched, 3 amending, 4 withdrawing, '
+                                      '5 withdrawn, 6 amended'},
+            'price': {'type': ['integer', 'null'], 'minimum': 0, 'description': 'Harga order (rupiah)'},
+            'order_shares': {'type': 'integer', 'minimum': 0, 'description': 'Volume order dalam lembar'},
+            'remain_shares': {'type': 'integer', 'minimum': 0, 'description': 'Sisa yang belum match, lembar'},
+            'traded_shares': {'type': 'integer', 'minimum': 0, 'description': 'Total yang sudah match, lembar'},
+            'order_date': {'type': 'string', 'format': 'date', 'description': 'Tanggal order (WIB)'},
+            'event_at': {'type': 'string', 'format': 'date-time',
+                         'description': 'Waktu perubahan status di OLT dengan zona waktu. Opsional, disimpan di '
+                                        'riwayat order'},
+        },
+    },
+    'OrderTradeEvent': {
+        'type': 'object',
+        'required': ['type', 'cust_id', 'order_id', 'trade_id', 'stock', 'side', 'board', 'shares', 'traded_at'],
+        'properties': {
+            'type': {'type': 'string', 'enum': ['trade']},
+            **ORDER_COMMON,
+            'trade_id': {'type': 'string', 'minLength': 1, 'maxLength': 64,
+                         'description': 'Nomor trade bursa, unik per hari'},
+            'price': {'type': ['integer', 'null'], 'minimum': 0, 'description': 'Harga match (rupiah)'},
+            'shares': {'type': 'integer', 'minimum': 1, 'description': 'Volume match dalam lembar'},
+            'traded_at': {'type': 'string', 'format': 'date-time',
+                          'description': 'Waktu match dengan zona waktu, mis. 2026-11-30T09:15:02+07:00'},
+        },
+    },
+    'OrderEventsResult': {
+        'type': 'object',
+        'properties': {
+            'received': {'type': 'integer'},
+            'accepted': {'type': 'integer'},
+            'duplicate': {'type': 'integer', 'description': 'Sudah pernah diterima'},
+            'ignored': {'type': 'integer', 'description': 'Lebih lama dari status yang sudah tersimpan'},
+            'dropped': {'type': 'integer',
+                        'description': 'Nasabah bukan trader aktif, board tidak dibagikan, atau saham dikecualikan. '
+                                       'Bukan error; biasanya karena daftar di OLT belum diperbarui'},
+            'invalid': {'type': 'integer'},
+            'errors': {'type': 'array', 'items': {'type': 'object', 'properties': {
+                'index': {'type': 'integer', 'description': 'Mulai 0'},
+                'error': {'type': 'string', 'enum': [
+                    'not_object', 'invalid_type', 'invalid_cust_id', 'invalid_order_id', 'invalid_trade_id',
+                    'invalid_traded_at', 'invalid_event_at', 'invalid_stock', 'invalid_side', 'invalid_board', 'invalid_price',
+                    'invalid_status', 'invalid_volume', 'invalid_shares', 'invalid_value']},
+            }}},
+        },
+    },
+    'OrderAccounts': {
+        'type': 'object',
+        'properties': {
+            'version': {'type': 'integer'},
+            'changed': {'type': 'boolean'},
+            'enabled': {'type': 'boolean', 'description': 'false bila Berbagi Trade dimatikan; daftar kosong'},
+            'boards': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Hanya board ini yang dibagikan'},
+            'accounts': {'type': 'array', 'items': {'type': 'string'}, 'description': 'cust_id trader aktif'},
+        },
+    },
+}
+
+
 def refs(node, out):
     if isinstance(node, dict):
         for key, value in node.items():
@@ -227,7 +380,9 @@ def build():
 
     paths['/integration/v1/bot/posts'] = BOT_PATH
     paths['/integration/v1/market/daily-prices'] = MARKET_PATH
-    for name, value in {**BOT_SCHEMAS, **MARKET_SCHEMAS}.items():
+    paths['/integration/v1/orders/events'] = ORDER_EVENTS_PATH
+    paths['/integration/v1/orders/accounts'] = ORDER_ACCOUNTS_PATH
+    for name, value in {**BOT_SCHEMAS, **MARKET_SCHEMAS, **ORDER_SCHEMAS}.items():
         merge_component(components, 'schemas', name, value, 'integration-api.py')
 
     for prefix, spec in (('Kesehatan', health), ('Riset', research)):
@@ -255,13 +410,14 @@ def build():
         '',
         '| HTTP | `error` |',
         '|---|---|',
-        '| 400 | `invalid_json`, `invalid_batch` |',
+        '| 400 | `invalid_json`, `invalid_batch`, `invalid_encoding` |',
         '| 401 | `missing_key`, `invalid_key` |',
         '| 403 | `scope_forbidden`, `ip_not_allowed` |',
         '| 404 | `not_found` |',
         '| 405 | `method_not_allowed` |',
         '| 409 | `official_inactive` |',
         '| 413 | `body_too_large` |',
+        '| 415 | `unsupported_encoding` |',
         '| 429 | `rate_limited`, `too_many_auth_failures` |',
         '| 503 | `unavailable`, `busy` |',
         ''])
@@ -291,11 +447,12 @@ def build():
         'openapi': '3.1.0',
         'info': {
             'title': 'Rendezvous API Integrasi',
-            'version': '2026.11.29',
+            'version': '2026.11.30',
             'description': (
                 'Semua endpoint server ke server di `/integration/v1`. Setiap request memakai API key integrasi '
                 '(`Authorization: Bearer oik_…`) yang dibuat Super Admin di Hub, Pengaturan → API Integrasi, dengan '
                 'izin (`x-scope`) sesuai endpoint. Key hanya untuk server, tidak boleh dipasang di aplikasi atau browser. '
+                'Body POST boleh dikompres dengan `Content-Encoding: gzip`. '
                 'Field baru bisa ditambah tanpa pemberitahuan; abaikan field yang tidak dikenal.'),
         },
         'servers': [{'url': 'https://{domain}', 'variables': {'domain': {'default': 'api.contoh.co.id'}}}],

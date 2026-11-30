@@ -16,6 +16,7 @@ const (
 	ScopeBotPost         = "bot_post"
 	ScopeHealthRead      = "health_read"
 	ScopeMarketData      = "market_data"
+	ScopeOrderEvents     = "order_events"
 
 	maxKeyLength = 200
 	maxEntries   = 10_000

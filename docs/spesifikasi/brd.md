@@ -54,7 +54,7 @@ Nilai bisnis utama:
 4. **Satu kanal notifikasi** ke nasabah: notifikasi komunitas, notifikasi transaksi dari OLT, kampanye, serta banner dan popup, semuanya lewat satu jalur push.
 5. **Kendali dan kepatuhan**: semua perubahan pengaturan tercatat di Jejak Audit, perubahan kebijakan konten butuh persetujuan empat mata, 2FA wajib untuk Super Admin, dan data bisnis trading tetap milik OLT.
 
-Status per 23 November 2026: hampir semua kebutuhan sudah **Terpasang** di server uji; fitur **Berbagi Trade** **Dijeda**; profil server **cluster** dan **SDK native non-Flutter** masih **Rencana**. Produksi belum go-live dan mengikuti [checklist-go-live.md](../panduan/checklist-go-live.md).
+Status per 23 November 2026: hampir semua kebutuhan sudah **Terpasang** di server uji; profil server **cluster** dan **SDK native non-Flutter** masih **Rencana**. Fitur **Berbagi Trade** yang sebelumnya dijeda aktif kembali sejak 30 November 2026 dengan bawaan mati; data order dikirim OLT lewat API integrasi. Produksi belum go-live dan mengikuti [checklist-go-live.md](../panduan/checklist-go-live.md).
 
 ## 3. Latar belakang dan masalah bisnis
 
@@ -163,7 +163,7 @@ Semua target di tabel ini **usulan** dan belum diukur di produksi. Sumber angka 
 
 | Butir | Status | Catatan |
 |---|---|---|
-| Berbagi Trade | Dijeda | Kode ada (`0160`–`0167`, `services/trade-relay`), menu Hub disembunyikan, relay tidak ikut `make up`. Diaktifkan lagi hanya atas keputusan bisnis |
+| Berbagi Trade | Terpasang, bawaan mati | Aktif kembali 30 November 2026 (`0160`–`0167`, `0221`). Data order dikirim OLT lewat `/integration/v1/trade/*`; relay iProxy dihapus. Dinyalakan untuk nasabah atas keputusan Kepatuhan dari Hub |
 | Profil server `cluster` (Docker Swarm, banyak node) | Rencana (kerangka) | Dilengkapi dan diuji di Tahap 7 |
 | SDK headless Kotlin Multiplatform (Android/iOS native) dan TypeScript | Rencana | Status diskusi, belum ada kode ([rencana](../sdk-mobile/rencana.md)) |
 | Kanal pelaporan CSAM ke pihak berwenang | Rencana | Ditentukan tim legal sebelum produksi |
@@ -219,7 +219,7 @@ Catatan: baris "Banner, popup, fitur, versi minimum, kill switch" dikerjakan sta
 | **Nasabah akun baru** | Nasabah yang mendaftar atau bergabung lagi kurang dari "Masa akun baru" hari | Sama seperti nasabah | Tanpa gambar dan tautan (kecuali domain tepercaya), DM lewat permintaan pesan, batas kecepatan separuh |
 | **Tamu (guest)** | Orang yang tidak bisa login (lupa password/PIN, akun terkunci) | Mengadu ke CS dari halaman login | Belum terverifikasi; hanya chat teks di tiketnya selama 24 jam; tidak menerima data akun |
 | **Moderator room** | Nasabah tepercaya yang ditunjuk staf untuk room saham tertentu | Menjaga room tetap tertib | Bisa menyembunyikan pesan, membisukan sementara, eskalasi; aksinya bisa dibatalkan staf |
-| **Trader** dan **pelanggan** Berbagi Trade | Nasabah yang disetujui Kepatuhan dan pelanggannya | Berbagi dan menerima info trade | **Dijeda** |
+| **Trader** dan **pelanggan** Berbagi Trade | Nasabah yang disetujui Kepatuhan dan pelanggannya | Berbagi dan menerima info trade | Bawaan mati sampai dinyalakan Kepatuhan |
 
 ### 7.2 Peran staf di Rendezvous Hub
 
@@ -648,11 +648,11 @@ Rincian teknis setiap kebutuhan (RPC, tabel, kode error, layar) ada di [srs.md](
 
 | ID | Kebutuhan | Rasional | Prioritas | Status |
 |---|---|---|---|---|
-| BR-TRADE-01 | Nasabah yang disetujui Kepatuhan (trader) membagikan trade yang sudah done (match) di rekeningnya kepada pelanggan | Fitur sosial trading yang transparan | W | Dijeda |
-| BR-TRADE-02 | Relay pasif hanya-baca menerima order/trade realtime dari iProxy OLT, hanya untuk rekening yang disetujui | Data yang keluar dari OLT seminimal mungkin | W | Dijeda |
-| BR-TRADE-03 | Pelanggan berlangganan trader (dengan pernyataan risiko wajib), bisa membisukan atau berhenti, dan menerima notifikasi trade | Persetujuan risiko oleh pelanggan | W | Dijeda |
-| BR-TRADE-04 | Kepatuhan menyetujui, menangguhkan, mencabut trader, mengatur pengaturan global, memantau aktivitas, dan memakai tombol darurat | Kendali penuh Kepatuhan | W | Dijeda |
-| BR-TRADE-05 | Tidak ada order otomatis, tombol "ikuti order", atau copy trade | Di luar izin usaha (nasihat/pengelolaan investasi) | W | Dijeda (tetap di luar lingkup) |
+| BR-TRADE-01 | Nasabah yang disetujui Kepatuhan (trader) membagikan trade yang sudah done (match) di rekeningnya kepada pelanggan | Fitur sosial trading yang transparan | W | Terpasang (bawaan mati) |
+| BR-TRADE-02 | OLT mengirim order/trade lewat API integrasi hanya untuk rekening trader aktif (daftar ditarik OLT dari server); server tidak memanggil OLT | Data yang keluar dari OLT seminimal mungkin, beban server kecil | W | Terpasang (bawaan mati) |
+| BR-TRADE-03 | Pelanggan berlangganan trader (dengan pernyataan risiko wajib), bisa membisukan atau berhenti, dan menerima notifikasi trade | Persetujuan risiko oleh pelanggan | W | Terpasang (bawaan mati) |
+| BR-TRADE-04 | Kepatuhan menyetujui, menangguhkan, mencabut trader, mengatur pengaturan global, memantau aktivitas, dan memakai tombol darurat | Kendali penuh Kepatuhan | W | Terpasang (bawaan mati) |
+| BR-TRADE-05 | Tidak ada order otomatis, tombol "ikuti order", atau copy trade | Di luar izin usaha (nasihat/pengelolaan investasi) | W | Terpasang (tidak ada fitur itu, tetap di luar lingkup) |
 
 ### 9.13 Ringkasan jumlah kebutuhan
 
@@ -669,8 +669,8 @@ Rincian teknis setiap kebutuhan (RPC, tabel, kode error, layar) ada di [srs.md](
 | HUB | 25 | 25 | 0 | 0 |
 | INT | 15 | 14 | 0 | 1 |
 | OPS | 17 | 16 | 0 | 1 |
-| TRADE | 5 | 0 | 5 | 0 |
-| **Total** | **245** | **238** | **5** | **2** |
+| TRADE | 5 | 5 | 0 | 0 |
+| **Total** | **245** | **243** | **0** | **2** |
 
 BR-OPS-16 dihitung Terpasang untuk alatnya; uji beban setara produksi dan pentest independen masih harus dijalankan sebelum go-live (bagian 14).
 
@@ -833,7 +833,7 @@ Pertimbangan terkait larangan manipulasi pasar dan informasi menyesatkan (UU Pas
 
 - Deteksi manipulasi, slow mode otomatis, penahanan posting terkoordinasi, bobot rendah akun baru di trending dan sentimen (BR-MOD-13, BR-KOM-20, BR-KOM-21).
 - Frasa promosi "grup VIP"/"sinyal berbayar" diblokir; tautan messenger dan nomor HP ditahan (BR-MOD-03).
-- Berbagi Trade dijeda dan tidak menyediakan copy trade, karena mendekati jasa nasihat/pengelolaan investasi (BR-TRADE-05).
+- Berbagi Trade (bawaan mati) tidak menyediakan copy trade, karena mendekati jasa nasihat/pengelolaan investasi (BR-TRADE-05), dan hanya menampilkan order yang sudah match setelah jeda minimal 15 menit.
 
 ### 11.4 Penyimpanan rekaman dan permintaan regulator
 
@@ -939,7 +939,7 @@ Sistem menyediakan toleransi nol dan penyimpanan bukti (BR-MOD-18). **Kanal pela
 
 | Butir | Kondisi | Cara mengaktifkan |
 |---|---|---|
-| Berbagi Trade (`0160`–`0167`, `services/trade-relay`) | Menu Hub tersembunyi, relay di profil compose terpisah, tombol darurat mati | Keputusan bisnis, konfirmasi Kepatuhan, bahan dari OLT (port iProxy, frame contoh), UAT; runbook di [docs/berbagi-trade/operasional.md](../berbagi-trade/operasional.md) |
+| Tidak ada sejak 30 November 2026 | Berbagi Trade (`0160`–`0167`) aktif kembali dengan `0221`: data order lewat API integrasi, menu Hub tampil, tombol darurat bawaan mati | Menyalakan untuk nasabah: konfirmasi Kepatuhan, pengirim OLT sesuai [docs/integration/aktivitas-order.md](../integration/aktivitas-order.md), UAT; runbook di [docs/berbagi-trade/operasional.md](../berbagi-trade/operasional.md) |
 
 ### 14.3 Rencana
 

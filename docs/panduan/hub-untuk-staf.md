@@ -60,6 +60,7 @@ Izin tambahan:
 
 - **Izin Komunitas** (5 izin, bisa diberikan ke peran apa pun) membuka menu **Komunitas**. Lihat bagian 5.
 - **Akses Akun Nasabah** (khusus akun berperan CS) membuka menu **Akun Nasabah**. Lihat bagian 2.7.
+- **Izin Berbagi Trade** (**Tinjau Berbagi Trade** dan **Kelola Berbagi Trade**, bisa diberikan ke peran apa pun) membuka menu **Berbagi Trade**. Super Admin selalu punya keduanya. Lihat bagian 4.11.
 
 Menu di bar atas mengikuti peran dan izin. Satu akun bisa punya lebih dari satu peran; menunya digabung.
 
@@ -76,6 +77,7 @@ Menu di bar atas mengikuti peran dan izin. Satu akun bisa punya lebih dari satu 
 | **Kepatuhan** ▾: **Ringkasan**, **Kasus**, **Kebijakan konten** (termasuk tab **Kata terlarang**), **Tenggat pengaduan**, **Dokumen hukum**, **Jejak Audit** | – | – | Ya | – | – | – |
 | **Bukti** | – | Hanya baca, lewat Ctrl K | Ya | – | – | – |
 | **Retensi data** | – | Lewat Ctrl K: menyetujui perubahan, menahan data, dan **Jalankan sekarang** | Ya | – | – | – |
+| **Berbagi Trade** | Bila punya Izin Berbagi Trade | Ya | Bila punya Izin Berbagi Trade (di **Kepatuhan ▾**, setelah Retensi data) | Bila punya Izin Berbagi Trade | Bila punya Izin Berbagi Trade | Bila punya Izin Berbagi Trade |
 
 Akun Kepatuhan yang juga punya menu lain (misalnya Super Admin) melihat menu Kepatuhan sebagai satu menu bertingkat **Kepatuhan ▾** supaya bilah atas tidak terpotong. Isinya dikelompokkan: **Pengaduan nasabah** (Ringkasan, Kasus, Tenggat pengaduan), **Aturan** (Kebijakan konten, Dokumen hukum, Retensi data), dan **Catatan & bukti** (Jejak Audit, Bukti). Akun yang hanya Kepatuhan melihatnya berjajar.
 
@@ -385,7 +387,7 @@ Menu **Pengaturan** hanya untuk Super Admin. Setiap perubahan tercatat di Jejak 
    - Tidak ada kartu **Komunitas**. Akun yang hanya diberi Izin Komunitas otomatis menjadi staf Komunitas.
    - Akun wajib punya minimal satu peran atau satu Izin Komunitas.
 3. **Pengaturan CS** hanya muncul bila peran **CS** dicentang. Isinya **Tim**, **Batas tiket aktif (1–20)**, dan **Akses Akun Nasabah**. Di tabel akun, kolom Tim dan Batas tiket bertanda "–" untuk akun non-CS.
-4. **Izin Komunitas** (bagian 5) bisa diberikan ke peran apa pun. Setiap grup izin punya tombol **Pilih semua** dan **Kosongkan** serta hitungan izin yang dipilih.
+4. **Izin Komunitas** (bagian 5) dan **Izin Berbagi Trade** (bagian 4.11) bisa diberikan ke peran apa pun. Setiap grup izin punya tombol **Pilih semua** dan **Kosongkan** serta hitungan izin yang dipilih.
 5. Klik **Buat akun**. **Password sementara hanya ditampilkan sekali.** Serahkan email dan password lewat jalur aman (bukan grup chat). CS wajib menggantinya saat login pertama.
 6. **Reset password**: password lama langsung tidak berlaku; password sementara baru hanya ditampilkan sekali.
    - Kolom status juga menampilkan **2FA aktif**, **Belum daftar 2FA** (peran wajib 2FA tetapi belum mendaftar), dan **Terkunci sampai …** bila akun sedang dikunci karena password salah berulang.
@@ -484,9 +486,9 @@ Bila aktif, nasabah bisa menyalin atau membagikan tautan post (`https://<domain>
 
 #### API Integrasi
 
-API key untuk sistem lain yang mengirim push ke aplikasi (transaksi, pengumuman), memposting sebagai bot resmi, atau membaca kesehatan sistem untuk ditampilkan di aplikasinya sendiri.
+API key untuk sistem lain yang mengirim push ke aplikasi (transaksi, pengumuman), memposting sebagai bot resmi, membaca kesehatan sistem untuk ditampilkan di aplikasinya sendiri, atau mengirim order trader untuk Berbagi Trade.
 
-1. **Buat API key**: beri **Nama key**, pilih **Izin** (**Notifikasi per rekening**, **Notifikasi massal**, **Postingan bot**, **Baca kesehatan sistem**, **Kirim riset**), isi **IP atau CIDR yang diizinkan** dan **Batas request per menit**.
+1. **Buat API key**: beri **Nama key**, pilih **Izin** (**Notifikasi per rekening**, **Notifikasi massal**, **Postingan bot**, **Baca kesehatan sistem**, **Kirim riset**, **Kirim harga harian**, **Aktivitas order**), isi **IP atau CIDR yang diizinkan** dan **Batas request per menit**.
 2. **Key hanya ditampilkan sekali.** Salin dan serahkan ke pemilik sistem pengirim lewat jalur aman. Jangan tempel di chat, tiket, email, atau dokumen.
 3. **Notifikasi massal** bisa mengirim ke SEMUA pengguna. Berikan hanya ke sistem tepercaya dan batasi IP-nya.
 4. **Rotasi:** buat key baru, pasang di sistem pengirim, pastikan **Terakhir dipakai** key baru bergerak, baru **Cabut** key lama.
@@ -495,6 +497,8 @@ API key untuk sistem lain yang mengirim push ke aplikasi (transaksi, pengumuman)
 7. **Baca kesehatan sistem** untuk aplikasi internal yang ingin menampilkan isi **Kesehatan sistem** dan **Peta layanan** (dasbor kantor, misalnya). Izin ini hanya membaca, tidak bisa menandai alert atau mengubah pengaturan. Buat key tersendiri untuk keperluan ini. Setelah key dibuat, dialognya menampilkan alamat endpoint dan contoh request yang bisa langsung diserahkan ke tim aplikasi; kartu **API kesehatan sistem** di halaman yang sama juga selalu menampilkan alamatnya.
 
 8. **Kirim riset** untuk sistem yang mengirim data riset, saat ini file XBRL laporan keuangan emiten (backend OLT, vendor data, atau skrip di PC kantor). Key ini hanya bisa mengirim dan membaca status kiriman miliknya sendiri. Setelah key dibuat, dialognya menampilkan alamat dan contoh pengiriman. Panduan untuk pengirim: [riset.md](../integration/riset.md).
+
+9. **Aktivitas order** untuk backend OLT yang mengirim order dan trade nasabah trader. Key ini hanya bisa menarik daftar trader dan mengirim event. Centang izin ini saja, isi IP server pengirim OLT, dan atur batas minimal **120** request per menit. Mencabut key ini langsung menghentikan kiriman OLT. Panduan untuk tim OLT: [aktivitas-order.md](../integration/aktivitas-order.md).
 
 #### Push notification
 
@@ -738,6 +742,16 @@ Batas berapa lama post, komentar, chat, chat CS, arsip, notifikasi, dan log disi
 - Tab **Penahanan**: **Tambah penahanan** untuk akun (`@username`), room, post, komentar, atau pesan yang tidak boleh dihapus, misalnya karena permintaan penyidik. Penahanan hanya bisa dilepas staf lain.
 - Tab **Riwayat run**: hasil setiap run dan **Hitung sekarang** untuk melihat berapa data yang akan dihapus. Super Admin bisa **Jalankan sekarang**.
 - Konten yang dilaporkan, sedang dibanding, legal hold di Bukti, dan post resmi perusahaan tidak pernah dihapus penjaga.
+
+### 4.11 Berbagi Trade
+
+Nasabah yang disetujui Kepatuhan (**trader**) membagikan order yang sudah match ke pelanggannya, setelah jeda minimal 15 menit. Hanya informasi, tanpa order otomatis. Data order dikirim backend OLT ke server. Menu ini terbuka untuk Super Admin dan staf dengan **Tinjau Berbagi Trade** (pengajuan, trader, penanda) atau **Kelola Berbagi Trade** (pengaturan, tombol darurat, daftar dikecualikan, undangan pilot, ekspor). Semua keputusan wajib beralasan dan tercatat di Jejak Audit. Panduan operasional: [berbagi-trade/operasional.md](../berbagi-trade/operasional.md).
+
+- Tab **Pengajuan**: buka pengajuan untuk melihat rekening, syarat, sanksi, dan riwayat, lalu **Setujui** atau **Tolak**. Bila **Empat mata** dinyalakan, persetujuan pertama menjadi usulan dan berlaku setelah staf kedua menyetujui.
+- Tab **Trader**: semua trader per status. Buka trader untuk **Tangguhkan**, **Cabut**, atau **Aktifkan kembali**.
+- Tab **Pemantauan**: trader aktif, langganan, aktivitas dan penerima hari ini, trader dengan pelanggan terbanyak, **Penanda pemantauan** (tandai sudah ditinjau dengan catatan), dan **Ekspor aktivitas (CSV)**. Kartu **Data dari OLT** menampilkan jumlah rekening trader yang disinkronkan ke OLT, sinkron dan batch terakhir, hitungan event hari ini, serta peringatan bila OLT berhenti mengirim atau mengirim data yang salah. Bila ada peringatan, teruskan ke tim IT.
+- Tab **Daftar**: **Rekening dikecualikan** (karyawan, sales, afiliasi), **Saham dikecualikan** (dengan batas waktu opsional), dan **Undangan pilot**.
+- Tab **Pengaturan**: **Tombol darurat** dan batas-batas fitur (jeda, paksa sembunyikan harga/lot, board, batas langganan, masa simpan). Fitur bawaannya **mati**; selama mati, menu Berbagi Trade di aplikasi tersembunyi dan tidak ada order yang diproses.
 
 ## 5. Untuk moderator Komunitas
 
