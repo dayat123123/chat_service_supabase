@@ -149,7 +149,7 @@ Konsekuensi yang diterima:
 
 ### 5.2 Kepatuhan meninjau
 
-1. Pengajuan muncul di **Hub → Kepatuhan → Berbagi Trade → Pengajuan**.
+1. Pengajuan muncul di **Hub → Berbagi Trade → Pengajuan**.
 2. Reviewer melihat ringkasan:
    - umur akun;
    - riwayat sanksi moderasi;
@@ -692,7 +692,9 @@ Tidak ada perubahan backend OLT.
 
 ## 10. Hub `rendezvous_hub`
 
-### 10.1 Menu Kepatuhan → Berbagi Trade
+### 10.1 Menu Berbagi Trade
+
+Sejak 30 November 2026 menu ini berdiri sendiri di bilah atas Hub (`/trade-share`), tidak lagi di bawah Kepatuhan.
 
 | Tab | Isi |
 |---|---|

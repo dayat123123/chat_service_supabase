@@ -41,9 +41,9 @@ Event yang dijawab `dropped` dalam jumlah kecil itu normal, misalnya tepat setel
 
 | Kebutuhan | Langkah |
 |---|---|
-| Darurat (sementara) | Hub → Kepatuhan → Berbagi Trade → Pengaturan → matikan `trade_share.enabled`. UI di aplikasi hilang, order yang belum dilaporkan dan pengiriman yang tertunda langsung dibatalkan, server membuang event baru, dan daftar trader untuk OLT menjadi kosong pada sinkron berikutnya |
+| Darurat (sementara) | Hub → Berbagi Trade → Pengaturan → matikan `trade_share.enabled`. UI di aplikasi hilang, order yang belum dilaporkan dan pengiriman yang tertunda langsung dibatalkan, server membuang event baru, dan daftar trader untuk OLT menjadi kosong pada sinkron berikutnya |
 | Hentikan kiriman OLT sekarang juga | Hub → Pengaturan → API Integrasi → cabut key Berbagi Trade. Panggilan OLT dijawab `401`. Saat dinyalakan lagi, buat key baru dan serahkan ke OLT |
-| Jeda satu trader | Hub → Kepatuhan → Berbagi Trade → Trader → tangguhkan. Rekeningnya keluar dari daftar trader |
+| Jeda satu trader | Hub → Berbagi Trade → Trader → tangguhkan. Rekeningnya keluar dari daftar trader |
 | Pensiun permanen | Matikan `trade_share.enabled`, cabut key Berbagi Trade, dan beri tahu tim OLT supaya pengirimnya dimatikan. Data terhapus sendiri setelah masa simpan (`trade_share.retention_days`, bawaan 30 hari) |
 
 ## 4. Pemeliharaan otomatis
