@@ -6298,7 +6298,7 @@ Modul ini mencakup cara server dipasang, diperbarui, dipantau, dipulihkan, dan d
 
 ### 4.12 Berbagi Trade (TRADE)
 
-Berbagi Trade adalah fitur yang memungkinkan nasabah yang disetujui Kepatuhan (trader) membagikan trade yang sudah match di rekeningnya kepada pelanggan, hanya sebagai informasi tanpa order otomatis (docs/berbagi-trade/rencana.md). Fitur ini **aktif sejak 30 November 2026 dengan bawaan mati** (sebelumnya dijeda sejak 15 November 2026). Menu Kepatuhan → Berbagi Trade tampil untuk Super Admin dan staf berizin; tombol darurat `trade_share.enabled` bawaan `false`, sehingga aplikasi nasabah belum menampilkan fitur ini sampai Kepatuhan menyalakannya. Data order dan trade dikirim backend OLT lewat API integrasi (`GET /integration/v1/orders/accounts`, `POST /integration/v1/orders/events`, izin key `order_events`, layanan `integration` 0.5.0, migrasi 0221); server tidak memanggil OLT (docs/integration/aktivitas-order.md). Relay ZeroMQ `services/trade-relay`, simulator `dummy-iproxy`, Hub Relay Trade, izin `trade_relay.operate`, dan notifikasi trade ke pemilik order (`trade_notify.enabled`) dihapus di 0221. Runbook: docs/berbagi-trade/operasional.md.
+Berbagi Trade adalah fitur yang memungkinkan nasabah yang disetujui Kepatuhan (trader) membagikan trade yang sudah match di rekeningnya kepada pelanggan, hanya sebagai informasi tanpa order otomatis (docs/berbagi-trade/rencana.md). Fitur ini **aktif sejak 30 November 2026 dengan bawaan mati** (sebelumnya dijeda sejak 15 November 2026). Menu Berbagi Trade (menu sendiri di bilah atas sejak 30 November 2026) tampil untuk Super Admin dan staf berizin; tombol darurat `trade_share.enabled` bawaan `false`, sehingga aplikasi nasabah belum menampilkan fitur ini sampai Kepatuhan menyalakannya. Data order dan trade dikirim backend OLT lewat API integrasi (`GET /integration/v1/orders/accounts`, `POST /integration/v1/orders/events`, izin key `order_events`, layanan `integration` 0.5.0, migrasi 0221); server tidak memanggil OLT (docs/integration/aktivitas-order.md). Relay ZeroMQ `services/trade-relay`, simulator `dummy-iproxy`, Hub Relay Trade, izin `trade_relay.operate`, dan notifikasi trade ke pemilik order (`trade_notify.enabled`) dihapus di 0221. Runbook: docs/berbagi-trade/operasional.md.
 
 #### FR-TRADE-01 Pengajuan dan peninjauan trader
 
@@ -6310,7 +6310,7 @@ Berbagi Trade adalah fitur yang memungkinkan nasabah yang disetujui Kepatuhan (t
 | Proses dan aturan | 1) Pengajuan dari aplikasi; bawaan hanya profil undangan pilot (`trade_share.pilot_only`), umur profil minimal 30 hari (`trade_share.min_account_age_days`), masa tunggu 30 hari setelah ditolak atau dicabut (0160). <br>2) Staf dapat menyetujui, menolak, menangguhkan, atau mencabut; empat mata opsional (`trade_share.four_eyes`, bawaan `false`). |
 | Keluaran | Status trader tercatat dan diaudit |
 | Kode error | — |
-| Antarmuka | Hub: Kepatuhan → Berbagi Trade (tab Pengajuan, Trader); migrasi 0160, 0164 |
+| Antarmuka | Hub: Berbagi Trade (tab Pengajuan, Trader); migrasi 0160, 0164 |
 | Lacak | BR-TRADE |
 
 #### FR-TRADE-02 Langganan pelanggan
@@ -6362,7 +6362,7 @@ Berbagi Trade adalah fitur yang memungkinkan nasabah yang disetujui Kepatuhan (t
 | Proses dan aturan | 1) `trade_share.enabled` mati (bawaan): UI di library tersembunyi, daftar trader untuk OLT kosong, event baru dibuang, dan order yang belum dilaporkan dibatalkan. <br>2) Dasbor (`cs_api.trade_share_dashboard`, 0221) memuat bagian `ingest`: jumlah rekening yang disinkronkan, versi daftar, sinkron dan batch terakhir, hitungan event hari ini, dan alert `trade_ingest:*`; Hub menampilkannya sebagai kartu **Data dari OLT**. <br>3) Trader dengan pelanggan aktif ≥ 1000 masuk daftar tinjauan (`trade_share.review_subscriber_threshold`, 0160); status order, aktivitas, dan job pengiriman disimpan 30 hari (`trade_share.retention_days`, 0163); pemantauan dan pemeliharaan di 0164. |
 | Keluaran | Fitur mati atau hidup tanpa rilis ulang aplikasi |
 | Kode error | — |
-| Antarmuka | Hub: Kepatuhan → Berbagi Trade (tab Pemantauan, Daftar, Pengaturan); cron `trade-share-maintenance` |
+| Antarmuka | Hub: Berbagi Trade (tab Pemantauan, Daftar, Pengaturan); cron `trade-share-maintenance` |
 | Lacak | BR-TRADE |
 
 ## 5. Kebutuhan antarmuka eksternal

@@ -67,17 +67,19 @@ Menu di bar atas mengikuti peran dan izin. Satu akun bisa punya lebih dari satu 
 | Menu | CS | Super Admin | Kepatuhan | Komunitas | Fitur & Banner | Pusat Bantuan |
 |---|---|---|---|---|---|---|
 | **Layanan Nasabah** (tiket) | Ya | Ya, hanya pantau | – | – | – | – |
-| **Dashboard** | – | Ya | – | – | – | – |
-| **Laporan** | – | Ya | – | – | – | – |
 | **Akun Nasabah** | Bila punya Akses Akun Nasabah | – | – | – | – | – |
-| **Komunitas** | Bila punya Izin Komunitas | Ya (tab **Fitur & versi**, **Tab Stream**, **Analitik**; tab lain sesuai Izin Komunitas) | Bila punya Izin Komunitas | Bila punya Izin Komunitas | Ya, hanya tab **Fitur & versi** dan **Tab Stream** | – |
 | **Pusat Bantuan** | – | Ya | – | – | – | Ya |
+| **Komunitas** | Bila punya Izin Komunitas | Ya (tab **Fitur & versi**, **Tab Stream**, **Analitik**; tab lain sesuai Izin Komunitas) | Bila punya Izin Komunitas | Bila punya Izin Komunitas | Ya, hanya tab **Fitur & versi** dan **Tab Stream** | – |
+| **Berbagi Trade** | Bila punya Izin Berbagi Trade | Ya | Bila punya Izin Berbagi Trade | Bila punya Izin Berbagi Trade | Bila punya Izin Berbagi Trade | Bila punya Izin Berbagi Trade |
 | **Banner & Popup** | – | Ya | – | – | Ya | – |
-| **Pengaturan** | – | Ya | – | – | – | – |
 | **Kepatuhan** ▾: **Ringkasan**, **Kasus**, **Kebijakan konten** (termasuk tab **Kata terlarang**), **Tenggat pengaduan**, **Dokumen hukum**, **Jejak Audit** | – | – | Ya | – | – | – |
 | **Bukti** | – | Hanya baca, lewat Ctrl K | Ya | – | – | – |
 | **Retensi data** | – | Lewat Ctrl K: menyetujui perubahan, menahan data, dan **Jalankan sekarang** | Ya | – | – | – |
-| **Berbagi Trade** | Bila punya Izin Berbagi Trade | Ya | Bila punya Izin Berbagi Trade (di **Kepatuhan ▾**, setelah Retensi data) | Bila punya Izin Berbagi Trade | Bila punya Izin Berbagi Trade | Bila punya Izin Berbagi Trade |
+| **Dashboard** | – | Ya | – | – | – | – |
+| **Laporan** | – | Ya | – | – | – | – |
+| **Pengaturan** | – | Ya | – | – | – | – |
+
+Menu di bilah atas tersusun per bidang dan dipisah garis tipis: layanan nasabah (**Layanan Nasabah**, **Akun Nasabah**, **Pusat Bantuan**), fitur aplikasi (**Komunitas**, **Berbagi Trade**, **Banner & Popup**), **Kepatuhan**, pemantauan (**Dashboard**, **Laporan**), lalu **Pengaturan**. Setiap akun hanya melihat menu yang diizinkan untuknya. **Berbagi Trade** adalah menu sendiri untuk semua peran (alamat `/trade-share`); alamat lama `/compliance/trade-share` dialihkan otomatis.
 
 Akun Kepatuhan yang juga punya menu lain (misalnya Super Admin) melihat menu Kepatuhan sebagai satu menu bertingkat **Kepatuhan ▾** supaya bilah atas tidak terpotong. Isinya dikelompokkan: **Pengaduan nasabah** (Ringkasan, Kasus, Tenggat pengaduan), **Aturan** (Kebijakan konten, Dokumen hukum, Retensi data), dan **Catatan & bukti** (Jejak Audit, Bukti). Akun yang hanya Kepatuhan melihatnya berjajar.
 
@@ -85,7 +87,7 @@ Bila akun tidak punya menu sama sekali, Hub menampilkan **Peran akun ini belum p
 
 ### 1.4 Tampilan umum
 
-- **Kotak cari di tengah bar atas (Ctrl K):** cari tiket, nasabah, menu, atau perintah.
+- **Kotak cari di tengah bar atas (Ctrl K):** cari tiket, nasabah, menu, atau perintah. Bagian di dalam menu juga bisa langsung dicari, misalnya **Buka Pengaturan › API Integrasi**, **Buka Komunitas › Riset**, atau **Buka Berbagi Trade › Pemantauan**.
 - **Indikator koneksi** di kanan atas: **Terhubung**, **Menyambung ulang…**, atau **Offline**. Bila tidak **Terhubung**, periksa jaringan Anda.
 - **Ikon lonceng:** atur **Notifikasi tiket baru** (**Semua tiket**, **Prioritas tinggi saja**, atau **Mati**), **Izinkan notifikasi browser**, dan **Tes suara**.
 - **Avatar (menu akun):** **Profil saya**, **Kinerja saya** (khusus staf yang menangani tiket), **Ganti password**, **Tema** (**Terang**, **Gelap**, **Ikuti sistem**), **Kepadatan** (**Nyaman**, **Padat**), **Bahasa**, **Pintasan keyboard**, **Keluar dari semua perangkat**, dan **Keluar**.
@@ -745,13 +747,14 @@ Batas berapa lama post, komentar, chat, chat CS, arsip, notifikasi, dan log disi
 
 ### 4.11 Berbagi Trade
 
-Nasabah yang disetujui Kepatuhan (**trader**) membagikan order yang sudah match ke pelanggannya, setelah jeda minimal 15 menit. Hanya informasi, tanpa order otomatis. Data order dikirim backend OLT ke server. Menu ini terbuka untuk Super Admin dan staf dengan **Tinjau Berbagi Trade** (pengajuan, trader, penanda) atau **Kelola Berbagi Trade** (pengaturan, tombol darurat, daftar dikecualikan, undangan pilot, ekspor). Semua keputusan wajib beralasan dan tercatat di Jejak Audit. Panduan operasional: [berbagi-trade/operasional.md](../berbagi-trade/operasional.md).
+Nasabah yang disetujui Kepatuhan (**trader**) membagikan order yang sudah match ke pelanggannya, setelah jeda minimal 15 menit. Hanya informasi, tanpa order otomatis. Data order dikirim backend OLT ke server. **Berbagi Trade** adalah menu sendiri di bilah atas, di antara Komunitas dan Banner & Popup. Menu ini terbuka untuk Super Admin dan staf dengan **Tinjau Berbagi Trade** (pengajuan, trader, penanda) atau **Kelola Berbagi Trade** (pengaturan, tombol darurat, daftar dikecualikan, undangan pilot, ekspor). Semua keputusan wajib beralasan dan tercatat di Jejak Audit. Panduan operasional: [berbagi-trade/operasional.md](../berbagi-trade/operasional.md).
 
 - Tab **Pengajuan**: buka pengajuan untuk melihat rekening, syarat, sanksi, dan riwayat, lalu **Setujui** atau **Tolak**. Bila **Empat mata** dinyalakan, persetujuan pertama menjadi usulan dan berlaku setelah staf kedua menyetujui.
 - Tab **Trader**: semua trader per status. Buka trader untuk **Tangguhkan**, **Cabut**, atau **Aktifkan kembali**.
-- Tab **Pemantauan**: trader aktif, langganan, aktivitas dan penerima hari ini, trader dengan pelanggan terbanyak, **Penanda pemantauan** (tandai sudah ditinjau dengan catatan), dan **Ekspor aktivitas (CSV)**. Kartu **Data dari OLT** menampilkan jumlah rekening trader yang disinkronkan ke OLT, sinkron dan batch terakhir, hitungan event hari ini, serta peringatan bila OLT berhenti mengirim atau mengirim data yang salah. Bila ada peringatan, teruskan ke tim IT.
+- Tab **Pemantauan**: trader aktif, langganan, aktivitas dan penerima hari ini, trader dengan pelanggan terbanyak, **Penanda pemantauan** (tandai sudah ditinjau dengan catatan), dan **Ekspor aktivitas (CSV)**. Kartu **Data dari OLT** menampilkan jumlah rekening trader yang disinkronkan ke OLT, sinkron dan batch terakhir, hitungan event hari ini, serta peringatan bila OLT berhenti mengirim atau mengirim data yang salah. Bila ada peringatan, teruskan ke tim IT. Super Admin melihat tombol **Buka API Integrasi** di kartu ini untuk membuat atau mencabut key OLT (izin **Aktivitas order**).
 - Tab **Daftar**: **Rekening dikecualikan** (karyawan, sales, afiliasi), **Saham dikecualikan** (dengan batas waktu opsional), dan **Undangan pilot**.
-- Tab **Pengaturan**: **Tombol darurat** dan batas-batas fitur (jeda, paksa sembunyikan harga/lot, board, batas langganan, masa simpan). Fitur bawaannya **mati**; selama mati, menu Berbagi Trade di aplikasi tersembunyi dan tidak ada order yang diproses.
+- Tab **Pengaturan**: **Tombol darurat**, kartu **Dokumen untuk nasabah**, dan batas-batas fitur (jeda, paksa sembunyikan harga/lot, board, batas langganan, masa simpan). Fitur bawaannya **mati**; selama mati, menu Berbagi Trade di aplikasi tersembunyi dan tidak ada order yang diproses.
+- Kartu **Dokumen untuk nasabah** menunjukkan apakah **S&K Berbagi Trade** dan **Pernyataan Risiko Berbagi Trade** sudah **Berlaku**, **Terjadwal**, atau **Belum terbit**, dengan tombol **Buka Dokumen hukum** (khusus peran Kepatuhan). Selama S&K belum terbit nasabah tidak bisa mengajukan sebagai trader, dan selama Pernyataan Risiko belum terbit nasabah tidak bisa berlangganan. Staf tanpa peran Kepatuhan hanya melihat keterangan bahwa dokumen diterbitkan staf Kepatuhan.
 
 ## 5. Untuk moderator Komunitas
 

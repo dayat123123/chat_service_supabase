@@ -6,6 +6,14 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 30 November 2026
 
+### Hub: menu tersusun per bidang, Berbagi Trade jadi menu sendiri (Hub saja)
+
+- Bilah atas kini berurutan per bidang dengan garis pemisah: layanan nasabah (Layanan Nasabah, Akun Nasabah, Pusat Bantuan), fitur aplikasi (Komunitas, Berbagi Trade, Banner & Popup), Kepatuhan, pemantauan (Dashboard, Laporan), lalu Pengaturan.
+- **Berbagi Trade** keluar dari **Kepatuhan ▾** dan menjadi menu sendiri untuk semua peran, di alamat `/trade-share`. Alamat lama `/compliance/trade-share` dialihkan otomatis; izin tidak berubah.
+- Tab Pengaturan Berbagi Trade punya kartu **Dokumen untuk nasabah** (status S&K dan Pernyataan Risiko, tautan ke Dokumen hukum). Kartu **Data dari OLT** selalu punya tombol **Buka API Integrasi** untuk Super Admin.
+- **Ctrl K** bisa langsung membuka setiap bagian Pengaturan (mis. **API Integrasi**, **Keamanan login**) dan setiap tab Berbagi Trade.
+- Tidak ada migrasi atau langkah server. Cukup perbarui Hub.
+
 ### Berbagi Trade aktif kembali: data order lewat API integrasi (migrasi `0221`, layanan `integration` 0.5.0, Hub)
 
 - **Sumber data berganti.** Relay ZeroMQ ke iProxy (`services/trade-relay`) dan simulator `dummy-iproxy` dihapus. OLT kini mengirim order dan trade nasabah trader ke API integrasi: `GET /integration/v1/orders/accounts` untuk menarik daftar trader (sekitar sekali per menit, `304` bila tidak berubah) dan `POST /integration/v1/orders/events` untuk batch 1–500 event. Server kita tidak memanggil OLT, dan OLT tidak perlu membuka port iProxy atau mendaftarkan identity.
@@ -16,7 +24,7 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 - **Semua POST integrasi menerima `Content-Encoding: gzip`.** Ukuran setelah dibuka tetap dibatasi `MAX_BODY_BYTES`; encoding lain dijawab `415 unsupported_encoding`, gzip rusak `400 invalid_encoding`.
 - **Alert baru** (peringatan): `trade_ingest:no_sync` (OLT tidak menyinkronkan daftar trader lebih dari `health.trade_ingest_sync_minutes`, bawaan 10 menit, di jam bursa), `trade_ingest:invalid` (banyak event tidak valid), `trade_ingest:unfiltered` (OLT mengirim nasabah yang bukan trader). Alert `trade_relay:*` dan pengaturan `health.trade_relay_*` dihapus.
 - **Bawaan tetap mati.** Tidak ada yang berubah bagi nasabah sampai `trade_share.enabled` dinyalakan.
-- **Yang perlu dilakukan OLT:** membangun pengirim sesuai [docs/integration/aktivitas-order.md](../integration/aktivitas-order.md): tarik daftar trader, saring event dengan daftar itu, kirim per batch (≤ 1 detik atau 500 event) dengan gzip. Super Admin membuatkan API key berizin **Berbagi Trade** dengan IP server OLT dan batas minimal 120 request per menit. Langkah lengkap: [docs/berbagi-trade/operasional.md](../berbagi-trade/operasional.md).
+- **Yang perlu dilakukan OLT:** membangun pengirim sesuai [docs/integration/aktivitas-order.md](../integration/aktivitas-order.md): tarik daftar trader, saring event dengan daftar itu, kirim per batch (≤ 1 detik atau 500 event) dengan gzip. Super Admin membuatkan API key berizin **Aktivitas order** dengan IP server OLT dan batas minimal 120 request per menit. Langkah lengkap: [docs/berbagi-trade/operasional.md](../berbagi-trade/operasional.md).
 - **Cara pasang:**
   1. `git pull --ff-only` di repo server dan Hub.
   2. `make up`. Migrasi `0221` berjalan otomatis dan layanan `integration` 0.5.0 dibangun ulang. Migrasi ini juga menghapus kunci dan IV AES relay (`trade_relay.aes_key`, `trade_relay.aes_iv`) dari Vault.
