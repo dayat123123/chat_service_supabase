@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Rendezvous API Integrasi
-  version: 2026.11.30
+  version: 2026.12.01
   description: 'Semua endpoint server ke server di `/integration/v1`. Setiap request memakai API key integrasi (`Authorization:
     Bearer oik_…`) yang dibuat Super Admin di Hub, Pengaturan → API Integrasi, dengan izin (`x-scope`) sesuai endpoint. Key
     hanya untuk server, tidak boleh dipasang di aplikasi atau browser. Body POST boleh dikompres dengan `Content-Encoding:
@@ -17,6 +17,7 @@ tags:
 - name: Integrasi server
 - name: Bot resmi
 - name: Harga harian
+- name: Harga intraday
 - name: Aktivitas order
 - name: Kesehatan sistem
 - name: Riset
@@ -216,6 +217,77 @@ paths:
                 days:
                 - '2026-11-27'
                 gaps: 0
+        '400':
+          $ref: '#/components/responses/GatewayError'
+        '401':
+          $ref: '#/components/responses/GatewayError'
+        '403':
+          $ref: '#/components/responses/GatewayError'
+        '413':
+          $ref: '#/components/responses/GatewayError'
+        '429':
+          $ref: '#/components/responses/GatewayError'
+        '503':
+          $ref: '#/components/responses/GatewayError'
+      x-scope: market_data
+  /integration/v1/market/quotes:
+    post:
+      tags:
+      - Harga intraday
+      operationId: marketQuotes
+      summary: Kirim cuplikan harga intraday untuk alert harga
+      description: 'Dikirim setiap 30 detik selama jam bursa, hanya saham yang berubah sejak kiriman sebelumnya. Kiriman pertama
+        setelah pembukaan berisi semua saham. Tetap kirim batch kosong (`quotes: []`) bila tidak ada yang berubah supaya server
+        tahu pengirim masih hidup. `high` dan `low` adalah tertinggi/terendah hari itu, sehingga harga yang sempat tersentuh
+        di antara dua kiriman tetap terdeteksi. Kiriman dengan `as_of` yang sama atau lebih lama dari data tersimpan diabaikan,
+        jadi kirim ulang aman. Maks. 1.000 baris per request.'
+      security:
+      - integrationKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - as_of
+              - quotes
+              properties:
+                as_of:
+                  type: string
+                  format: date-time
+                  description: Waktu cuplikan di OLT dengan zona waktu, dalam 24 jam terakhir
+                quotes:
+                  type: array
+                  minItems: 0
+                  maxItems: 1000
+                  items:
+                    $ref: '#/components/schemas/MarketQuote'
+            example:
+              as_of: '2026-12-01T09:15:30+07:00'
+              quotes:
+              - code: BBCA
+                last: 9175
+                high: 9200
+                low: 9100
+                prev_close: 9150
+                volume: 12345600
+              - code: ABCD
+                suspended: true
+      responses:
+        '200':
+          description: Ringkasan baris yang diterima, diabaikan, dan ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketQuoteResult'
+              example:
+                received: 2
+                accepted: 2
+                ignored: 0
+                rejected: 0
+                errors: []
+                triggered: 3
         '400':
           $ref: '#/components/responses/GatewayError'
         '401':
@@ -1071,6 +1143,76 @@ components:
         gaps:
           type: integer
           description: Lonjakan harga baru (≥ ambang, di atas batas auto rejection) untuk ditinjau moderator
+    MarketQuote:
+      type: object
+      required:
+      - code
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9]{1,11}$
+          description: Kode saham BEI
+        last:
+          type: number
+          exclusiveMinimum: 0
+          description: Harga terakhir. Wajib bila tidak suspended
+        high:
+          type: number
+          exclusiveMinimum: 0
+          description: Tertinggi hari itu. low ≤ last ≤ high
+        low:
+          type: number
+          exclusiveMinimum: 0
+          description: Terendah hari itu
+        prev_close:
+          type: number
+          exclusiveMinimum: 0
+          description: Harga penutupan sebelumnya (acuan bursa). Dipakai untuk alert perubahan harian dan mendeteksi aksi
+            korporasi
+        volume:
+          type: integer
+          minimum: 0
+        suspended:
+          type: boolean
+          default: false
+          description: Disuspensi; harga boleh kosong
+    MarketQuoteResult:
+      type: object
+      properties:
+        received:
+          type: integer
+        accepted:
+          type: integer
+        ignored:
+          type: integer
+          description: Baris valid yang lebih lama atau sama dengan data tersimpan
+        rejected:
+          type: integer
+        errors:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+                description: Mulai 0
+              code:
+                type:
+                - string
+                - 'null'
+              error:
+                type: string
+                enum:
+                - not_object
+                - invalid_code
+                - missing_price
+                - invalid_price
+                - invalid_volume
+                - duplicate
+        triggered:
+          type: integer
+          description: Alert harga nasabah yang terpicu oleh batch ini
     OrderEvent:
       type: object
       required:

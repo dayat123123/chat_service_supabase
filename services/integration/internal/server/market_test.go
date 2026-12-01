@@ -33,3 +33,36 @@ func TestMarketPricesNeedTheMarketDataScope(t *testing.T) {
 		t.Fatalf("price counts must not be reported as notify messages: %v", got)
 	}
 }
+
+func TestMarketQuotesPassTheWholeBatchAndAllowHeartbeats(t *testing.T) {
+	h := newHarness(t, nil)
+	h.store.out = `{"received":1,"accepted":1,"ignored":0,"rejected":0,"errors":[],"triggered":0}`
+	body := `{"as_of":"2026-12-01T09:15:30+07:00","quotes":[{"code":"BBCA","last":9175,"high":9200,"low":9100}]}`
+
+	if rec := h.do(http.MethodPost, "/market/quotes", notifyKey, body); rec.Code != http.StatusForbidden {
+		t.Fatalf("notify key status = %d", rec.Code)
+	}
+	rec := h.do(http.MethodPost, "/market/quotes", marketKey, body)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"accepted":1`) {
+		t.Fatalf("status = %d body = %s", rec.Code, rec.Body.String())
+	}
+	last := h.store.calls[len(h.store.calls)-1]
+	if last.fn != "market_quotes" || last.keyID != "k-market" ||
+		!strings.Contains(string(last.items), `"as_of":"2026-12-01T09:15:30+07:00"`) ||
+		!strings.Contains(string(last.items), `"quotes":[`) {
+		t.Fatalf("call = %+v items = %s", last, last.items)
+	}
+	if rec := h.do(http.MethodPost, "/market/quotes", marketKey, `{"as_of":"2026-12-01T09:16:00+07:00","quotes":[]}`); rec.Code != http.StatusOK {
+		t.Fatalf("heartbeat status = %d", rec.Code)
+	}
+	if rec := h.do(http.MethodPost, "/market/quotes", marketKey, `{"as_of":"2026-12-01T09:16:00+07:00"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing quotes status = %d", rec.Code)
+	}
+	many := `{"as_of":"2026-12-01T09:16:00+07:00","quotes":[` + strings.Repeat(`{"code":"BBCA"},`, MaxQuotes) + `{"code":"BBCA"}]}`
+	if rec := h.do(http.MethodPost, "/market/quotes", marketKey, many); rec.Code != http.StatusBadRequest {
+		t.Fatalf("oversized batch status = %d", rec.Code)
+	}
+	if rec := h.do(http.MethodGet, "/market/quotes", marketKey, ""); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET status = %d", rec.Code)
+	}
+}

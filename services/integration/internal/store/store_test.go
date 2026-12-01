@@ -153,3 +153,17 @@ func TestPostgRESTKeepsIdleConnectionsForEverySlot(t *testing.T) {
 		t.Fatalf("transport = %#v", p.http.Transport)
 	}
 }
+
+func TestMarketQuotesSendTheBatchObject(t *testing.T) {
+	p := fakeREST(t, func(fn string, body map[string]any) (int, string) {
+		batch, _ := body["p_batch"].(map[string]any)
+		if fn != "integration_market_quotes" || body["p_key_id"] != "k1" || batch["as_of"] != "2026-12-01T09:15:30+07:00" {
+			t.Errorf("fn = %s body = %v", fn, body)
+		}
+		return 200, `{"accepted":0}`
+	})
+	out, err := p.MarketQuotes(context.Background(), "k1", json.RawMessage(`{"as_of":"2026-12-01T09:15:30+07:00","quotes":[]}`), "")
+	if err != nil || string(out) != `{"accepted":0}` {
+		t.Fatalf("out = %s err = %v", out, err)
+	}
+}

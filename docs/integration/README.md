@@ -7,6 +7,8 @@ Dokumen ini untuk **tim OLT** (backend trading, notifEngine, app). Isinya dua ha
 
 Dengan ini notifEngine tidak perlu lagi tahu perangkat, token FCM, atau Google OAuth.
 
+Versi cetak semua panduan integrasi (notifikasi dan bot, kesehatan sistem, riset, harga harian, aktivitas order) dalam satu file: [dokumentasi-api-integrasi.pdf](dokumentasi-api-integrasi.pdf). Bila salah satu panduan diubah, PDF perlu dibuat ulang.
+
 ```
 Login app OLT ──▶ OLT menerbitkan token sosial {sub, ..., accounts:["W137","C1626"]}
                     │
@@ -341,9 +343,12 @@ Error memakai format yang sama dengan bagian 2 (`missing_key`, `invalid_key`, `s
 
 Untuk sistem yang memiliki data riset, saat ini file XBRL laporan keuangan dari IDX (backend OLT, pengambil data vendor, atau skrip di PC kantor). File `instance.zip` dikirim apa adanya, diurai di layanan terpisah (`research`), diringkas, lalu menjadi postingan resmi yang menunggu persetujuan staf dan tampil sebagai kartu riset di aplikasi. Butuh izin **Kirim riset** (`research`). **Panduan lengkap: [riset.md](riset.md).** Rute ini dilayani layanan `research`, bukan `integration`, supaya unggahan dan penguraian tidak memakai kapasitas notifikasi dan bot.
 
-## 4c. Harga harian saham: `POST /integration/v1/market/daily-prices`
+## 4c. Harga saham: `POST /integration/v1/market/daily-prices` dan `/market/quotes`
 
-Untuk backend OLT: harga penutupan harian (OHLC) semua saham, dikirim setiap hari bursa setelah penutupan. Dipakai untuk menilai **Jejak ide** di aplikasi. Butuh izin **Kirim harga harian** (`market_data`), maks. 1.000 baris per request. **Panduan lengkap: [harga-pasar.md](harga-pasar.md).**
+Untuk backend OLT, keduanya dengan izin **Kirim harga harian** (`market_data`), maks. 1.000 baris per request. **Panduan lengkap: [harga-pasar.md](harga-pasar.md).**
+
+- `/market/daily-prices`: harga penutupan harian (OHLC) semua saham, dikirim setiap hari bursa setelah penutupan. Dipakai untuk menilai **Jejak ide**.
+- `/market/quotes` (sejak `0223`): cuplikan harga intraday setiap 30 detik selama jam bursa, hanya saham yang berubah, plus batch kosong sebagai tanda pengirim hidup. Dipakai untuk **alert harga** nasabah.
 
 ## 4d. Berbagi Trade: `GET /integration/v1/orders/accounts` dan `POST /integration/v1/orders/events`
 
@@ -360,7 +365,7 @@ RPC untuk web CS (semua tercatat di Kepatuhan → Jejak Audit sebagai `integrati
 | RPC | Isi |
 |---|---|
 | `cs_api.integration_keys()` | Daftar key: nama, prefix (`oik_AbCdEfGh…`), izin, akun resmi, CIDR, batas, status, terakhir dipakai + IP |
-| `cs_api.integration_key_create(name, scopes, official_account_id, allowed_cidrs, rate_limit_per_minute)` | Membuat key. `scopes` ⊂ {`notify`, `notify_broadcast`, `bot_post`, `health_read`}; `notify_broadcast` wajib disertai `notify`. Respons memuat `key` **sekali saja**; yang disimpan hanya hash SHA-256 |
+| `cs_api.integration_key_create(name, scopes, official_account_id, allowed_cidrs, rate_limit_per_minute)` | Membuat key. `scopes` ⊂ {`notify`, `notify_broadcast`, `bot_post`, `health_read`, `research`, `market_data`, `order_events`}; `notify_broadcast` wajib disertai `notify`. Respons memuat `key` **sekali saja**; yang disimpan hanya hash SHA-256 |
 | `cs_api.integration_key_update(id, name, scopes, official_account_id, allowed_cidrs, rate_limit_per_minute, enabled)` | Ubah atau nonaktifkan sementara (`enabled=false`) |
 | `cs_api.integration_key_revoke(id, reason)` | Cabut permanen, alasan 5–500 karakter |
 | `cs_api.integration_key_delete(id)` | Hapus key yang **sudah dicabut** dari daftar dan statistik (sejak `0190`). Datanya disembunyikan, bukan dibuang, supaya label Bot pada postingan lama dan jejak audit tetap utuh. Key aktif ditolak `409 key_not_revoked` |

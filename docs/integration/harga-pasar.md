@@ -1,6 +1,11 @@
-# API Harga Harian Saham
+# API Harga Saham
 
-Panduan untuk tim OLT yang mengirim harga penutupan harian semua saham ke Rendezvous. Data ini dipakai untuk menilai **Jejak ide**: pengguna mencatat pandangan atas satu saham (bullish atau bearish, target, harga batas, jangka), lalu server menilai hasilnya dari harga harian. Tidak ada data nasabah yang dikirim atau dibutuhkan.
+Panduan untuk tim OLT yang mengirim harga saham ke Rendezvous. Ada dua kiriman:
+
+- **Harga harian** (bagian 1–4): harga penutupan semua saham setiap hari bursa. Dipakai untuk menilai **Jejak ide**, yaitu pandangan pengguna atas satu saham (bullish atau bearish, target, harga batas, jangka) yang dinilai server dari harga harian.
+- **Harga intraday** (bagian 5): cuplikan harga setiap 30 detik selama jam bursa, hanya saham yang berubah. Dipakai untuk **alert harga**, yaitu notifikasi ke nasabah saat harga saham menyentuh angka yang dia pasang.
+
+Tidak ada data nasabah yang dikirim atau dibutuhkan. Kedua kiriman memakai API key yang sama (izin **Kirim harga harian**, `market_data`).
 
 | | |
 |---|---|
@@ -70,3 +75,72 @@ Error tingkat request mengikuti format gateway integrasi: `400 invalid_json`, `4
 - **Libur bursa** tidak perlu dikirim. Hari bursa dihitung dari tanggal yang punya data.
 - **Lonjakan harga.** Perubahan penutupan ≥45% dari penutupan sebelumnya (di atas batas auto rejection BEI) biasanya berarti stock split, reverse stock split, atau aksi korporasi lain. Server menandainya untuk ditinjau moderator di Hub; ide yang terkena berhenti dinilai sampai ditinjau. Data aksi korporasi tidak dibutuhkan.
 - **Riwayat awal.** Untuk awal pemakaian, kirim harga 1 tahun terakhir (sekitar 240 hari bursa × jumlah saham) dalam beberapa request berisi ≤1.000 baris.
+
+## 5. Harga intraday untuk alert harga: `POST /integration/v1/market/quotes`
+
+Nasabah bisa memasang alert di aplikasi, misalnya "kabari saya kalau BBCA ≥ 10.000", "BBCA naik atau turun 5% hari ini", atau "BBCA bergerak 10% dari harga beli saya". Server Rendezvous mencocokkan alert itu setiap ada kiriman harga intraday, lalu mengirim push dan notifikasi di aplikasi. OLT cukup mengirim harga; daftar alert dan aturannya ada di server Rendezvous.
+
+| | |
+|---|---|
+| Endpoint | `POST /integration/v1/market/quotes` |
+| Autentikasi | API key yang sama dengan harga harian (izin **Kirim harga harian**, `market_data`) |
+| Isi | JSON `{"as_of": "...", "quotes": [ … ]}`, 0–1.000 baris per request |
+| Kapan | **Setiap 30 detik selama jam bursa**, termasuk jeda siang. Hanya saham yang berubah sejak kiriman sebelumnya |
+| Tersedia sejak | Server migrasi `0223`, layanan `integration` 0.6.0 |
+
+### 5.1 Contoh
+
+```bash
+curl -sS -X POST "https://<domain API>/integration/v1/market/quotes" \
+  -H "Authorization: Bearer $MARKET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"as_of": "2026-12-01T09:15:30+07:00", "quotes": [
+    {"code": "BBCA", "last": 9175, "high": 9200, "low": 9100, "prev_close": 9150, "volume": 12345600},
+    {"code": "GOTO", "last": 66, "high": 67, "low": 64, "prev_close": 65, "volume": 980000000},
+    {"code": "ABCD", "suspended": true}
+  ]}'
+```
+
+```json
+{"received": 3, "accepted": 3, "ignored": 0, "rejected": 0, "errors": [], "triggered": 2}
+```
+
+### 5.2 Isi kiriman
+
+| Field | Wajib | Isi |
+|---|---|---|
+| `as_of` | ya | Waktu cuplikan di OLT dengan zona waktu, misalnya `2026-12-01T09:15:30+07:00`. Harus dalam 24 jam terakhir dan tidak lebih dari 5 menit di depan jam server |
+| `quotes[].code` | ya | Kode saham BEI, huruf besar |
+| `quotes[].last` | ya, kecuali `suspended` | Harga terakhir, rupiah |
+| `quotes[].high`, `quotes[].low` | ya, kecuali `suspended` | **Tertinggi dan terendah hari itu**, bukan sejak kiriman sebelumnya. `low ≤ last ≤ high` |
+| `quotes[].prev_close` | disarankan | Harga penutupan sebelumnya yang dipakai bursa sebagai acuan hari itu. Dipakai untuk alert "naik/turun N% hari ini". Bila kosong, server memakai penutupan harian terakhir yang tersimpan |
+| `quotes[].volume` | tidak | Lembar saham, ≥ 0 |
+| `quotes[].suspended` | tidak | `true` bila saham disuspensi. Harga boleh dikosongkan; alert saham itu ditahan |
+
+Aturan pengiriman:
+
+1. **Kirim setiap 30 detik, walau tidak ada yang berubah.** Kirim `{"as_of": "...", "quotes": []}`. Tanpa ini server tidak bisa membedakan pasar yang sepi dengan pengirim yang mati. Bila tidak ada kiriman lebih dari 3 menit (bisa diatur) di jam bursa, Kesehatan sistem di Hub memberi alert `market_quotes:stale`.
+2. **Kiriman pertama setelah pembukaan berisi semua saham.** Setelah itu cukup saham yang `last`, `high`, `low`, atau `volume`-nya berubah.
+3. **`high` dan `low` kumulatif untuk hari itu.** Harga bisa menyentuh target lalu turun lagi dalam 30 detik. Dari `high` yang naik, server tahu target sempat tersentuh. Karena kumulatif, batch yang gagal terkirim tidak membuat alert terlewat; batch berikutnya tetap benar.
+4. **Kirim ulang aman.** Baris dengan `as_of` yang sama atau lebih lama dari data tersimpan diabaikan (`ignored`). Bila request gagal karena jaringan, `429`, atau `5xx`, kirim ulang batch yang sama. Tidak perlu antrean panjang: kalau tertinggal, kirim saja cuplikan terbaru.
+5. **Harga tidak disesuaikan**, sama seperti harga harian. Saat ada aksi korporasi (stock split, reverse split), `prev_close` hari itu berbeda jauh dari penutupan kemarin. Server mengenalinya (selisih ≥ ambang lonjakan Jejak ide, bawaan 45%) dan membatalkan alert lama saham itu, lalu memberi tahu nasabahnya, supaya tidak ada alert palsu.
+
+### 5.3 Respons
+
+| Field | Isi |
+|---|---|
+| `received` | Jumlah baris di batch |
+| `accepted` | Baris yang disimpan |
+| `ignored` | Baris valid yang tidak lebih baru dari data tersimpan |
+| `rejected` | Baris tidak valid. Baris lain tetap disimpan |
+| `errors` | Maks. 50 baris pertama yang ditolak: `index` (mulai 0), `code`, `error` = `not_object`, `invalid_code`, `missing_price`, `invalid_price`, `invalid_volume`, `duplicate` (kode sama muncul dua kali; yang terakhir dipakai) |
+| `triggered` | Jumlah alert nasabah yang terpicu oleh batch ini |
+
+Error tingkat request: `400 invalid_batch` (bukan objek, `quotes` bukan array, atau lebih dari 1.000 baris), `400 invalid_as_of`, `400 as_of_out_of_range`, `401 missing_key`/`invalid_key`, `403 scope_forbidden`, `403 ip_not_allowed`, `413 body_too_large`, `429 rate_limited`, `503 unavailable`. Dua request per menit jauh di bawah batas bawaan key.
+
+### 5.4 Yang terjadi di server
+
+- Alert dinilai hanya dari harga yang terjadi **setelah** alert dipasang. Saat dipasang di tengah hari, tertinggi dan terendah hari itu dicatat sebagai batas awal, jadi harga pagi tidak memicu alert yang baru dipasang siang.
+- Setiap alert terpicu sekali lalu selesai. Notifikasinya mengikuti preferensi **Pasar** nasabah dan jam tenang, dengan masa berlaku push 1 jam.
+- Saham yang sedang ditinjau karena lonjakan harga (Jejak ide) dan saham yang dikecualikan Super Admin tidak dinilai.
+- Super Admin menyalakan fitur dan mengatur batasnya di Hub, **Komunitas → Alert harga**. Halaman yang sama menampilkan status kiriman intraday hari ini.

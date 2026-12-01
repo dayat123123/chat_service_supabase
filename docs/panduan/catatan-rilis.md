@@ -4,6 +4,24 @@ Langkah tambahan yang dibutuhkan saat memperbarui server ke rilis tertentu, terb
 
 Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
+## 1 Desember 2026
+
+### Alert harga (migrasi `0223`, layanan `integration` 0.6.0, Hub, library 2.8.0)
+
+- **Fitur baru untuk nasabah:** alert harga seperti di Stockbit. Nasabah memasangnya di halaman saham: harga naik ke atau turun ke angka tertentu, naik/turun N% hari ini, atau bergerak N% dari harga acuan pribadi (misalnya harga beli). Notifikasi push dan di aplikasi datang ±30 detik setelah harga menyentuhnya, mengikuti preferensi **Pasar** dan jam tenang. Daftar **Alert saya** menampilkan alert aktif dan riwayatnya.
+- **Data dari OLT:** endpoint baru `POST /integration/v1/market/quotes` untuk cuplikan harga intraday setiap 30 detik selama jam bursa, hanya saham yang berubah, plus batch kosong sebagai tanda pengirim hidup. Memakai API key yang sama dengan harga harian (izin **Kirim harga harian**). Kontrak: [docs/integration/harga-pasar.md](../integration/harga-pasar.md) bagian 5.
+- **Hub:** tab baru **Komunitas → Alert harga** (status data intraday, ringkasan, saham terbanyak, pengaturan Super Admin). Dokumentasi API di **Pengaturan → API Integrasi** memuat endpoint baru.
+- **Batas bawaan:** 20 alert aktif per nasabah, 5 per saham, 10 saham berbeda, masa berlaku 7/30/90 hari (bawaan 30), riwayat disimpan 90 hari.
+- **Alert baru (peringatan):** `market_quotes:stale` bila fitur aktif dan kiriman intraday berhenti lebih dari 3 menit di jam bursa.
+- **Privasi:** alert ikut ekspor data pribadi dan dihapus bersama akun.
+- **Bawaan mati.** Tidak ada yang berubah bagi nasabah sampai Super Admin menyalakannya.
+- **Cara pasang:**
+  1. `git pull --ff-only` di repo server dan Hub.
+  2. `make up`. Migrasi `0223` berjalan otomatis dan layanan `integration` 0.6.0 dibangun ulang.
+  3. Perbarui Hub.
+  4. Minta tim OLT mulai mengirim `POST /integration/v1/market/quotes`. Pastikan kartu **Status data intraday** di **Komunitas → Alert harga** bergerak setiap 30 detik di jam bursa.
+  5. Nyalakan **Aktifkan alert harga**. Aplikasi perlu library `rendezvous_community` 2.8.0 untuk menampilkan tombol **Pasang alert** dan daftar **Alert saya**; aplikasi lama tidak terpengaruh.
+
 ## 30 November 2026
 
 ### Tab Stream Ide (migrasi `0222`, Hub, library 2.4.0)

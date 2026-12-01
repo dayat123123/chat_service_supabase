@@ -14,6 +14,7 @@ SCOPES = {
     ('post', '/integration/v1/notify/messages'): 'notify',
     ('post', '/integration/v1/bot/posts'): 'bot_post',
     ('post', '/integration/v1/market/daily-prices'): 'market_data',
+    ('post', '/integration/v1/market/quotes'): 'market_data',
     ('post', '/integration/v1/orders/events'): 'order_events',
     ('get', '/integration/v1/orders/accounts'): 'order_events',
     ('get', '/integration/v1/system/health'): 'health_read',
@@ -163,6 +164,76 @@ MARKET_SCHEMAS = {
             'days': {'type': 'array', 'items': {'type': 'string', 'format': 'date'}},
             'gaps': {'type': 'integer',
                      'description': 'Lonjakan harga baru (≥ ambang, di atas batas auto rejection) untuk ditinjau moderator'},
+        },
+    },
+}
+
+
+QUOTES_PATH = {
+    'post': {
+        'tags': ['Harga intraday'],
+        'operationId': 'marketQuotes',
+        'summary': 'Kirim cuplikan harga intraday untuk alert harga',
+        'description': (
+            'Dikirim setiap 30 detik selama jam bursa, hanya saham yang berubah sejak kiriman sebelumnya. Kiriman '
+            'pertama setelah pembukaan berisi semua saham. Tetap kirim batch kosong (`quotes: []`) bila tidak ada yang '
+            'berubah supaya server tahu pengirim masih hidup. `high` dan `low` adalah tertinggi/terendah hari itu, '
+            'sehingga harga yang sempat tersentuh di antara dua kiriman tetap terdeteksi. Kiriman dengan `as_of` yang '
+            'sama atau lebih lama dari data tersimpan diabaikan, jadi kirim ulang aman. Maks. 1.000 baris per request.'),
+        'security': [{'integrationKey': []}],
+        'requestBody': {
+            'required': True,
+            'content': {'application/json': {
+                'schema': {'type': 'object', 'required': ['as_of', 'quotes'], 'properties': {
+                    'as_of': {'type': 'string', 'format': 'date-time',
+                              'description': 'Waktu cuplikan di OLT dengan zona waktu, dalam 24 jam terakhir'},
+                    'quotes': {'type': 'array', 'minItems': 0, 'maxItems': 1000,
+                               'items': {'$ref': '#/components/schemas/MarketQuote'}}}},
+                'example': {'as_of': '2026-12-01T09:15:30+07:00', 'quotes': [
+                    {'code': 'BBCA', 'last': 9175, 'high': 9200, 'low': 9100, 'prev_close': 9150, 'volume': 12345600},
+                    {'code': 'ABCD', 'suspended': True}]},
+            }},
+        },
+        'responses': {
+            '200': {'description': 'Ringkasan baris yang diterima, diabaikan, dan ditolak', 'content': {'application/json': {
+                'schema': {'$ref': '#/components/schemas/MarketQuoteResult'},
+                'example': {'received': 2, 'accepted': 2, 'ignored': 0, 'rejected': 0, 'errors': [], 'triggered': 3},
+            }}},
+            **{code: {'$ref': '#/components/responses/GatewayError'}
+               for code in ('400', '401', '403', '413', '429', '503')},
+        },
+    }
+}
+
+QUOTE_SCHEMAS = {
+    'MarketQuote': {
+        'type': 'object', 'required': ['code'],
+        'properties': {
+            'code': {'type': 'string', 'pattern': '^[A-Z][A-Z0-9]{1,11}$', 'description': 'Kode saham BEI'},
+            'last': {'type': 'number', 'exclusiveMinimum': 0, 'description': 'Harga terakhir. Wajib bila tidak suspended'},
+            'high': {'type': 'number', 'exclusiveMinimum': 0, 'description': 'Tertinggi hari itu. low ≤ last ≤ high'},
+            'low': {'type': 'number', 'exclusiveMinimum': 0, 'description': 'Terendah hari itu'},
+            'prev_close': {'type': 'number', 'exclusiveMinimum': 0,
+                           'description': 'Harga penutupan sebelumnya (acuan bursa). Dipakai untuk alert perubahan harian '
+                                          'dan mendeteksi aksi korporasi'},
+            'volume': {'type': 'integer', 'minimum': 0},
+            'suspended': {'type': 'boolean', 'default': False, 'description': 'Disuspensi; harga boleh kosong'},
+        },
+    },
+    'MarketQuoteResult': {
+        'type': 'object',
+        'properties': {
+            'received': {'type': 'integer'},
+            'accepted': {'type': 'integer'},
+            'ignored': {'type': 'integer', 'description': 'Baris valid yang lebih lama atau sama dengan data tersimpan'},
+            'rejected': {'type': 'integer'},
+            'errors': {'type': 'array', 'maxItems': 50, 'items': {'type': 'object', 'properties': {
+                'index': {'type': 'integer', 'description': 'Mulai 0'},
+                'code': {'type': ['string', 'null']},
+                'error': {'type': 'string', 'enum': ['not_object', 'invalid_code', 'missing_price', 'invalid_price',
+                                                     'invalid_volume', 'duplicate']},
+            }}},
+            'triggered': {'type': 'integer', 'description': 'Alert harga nasabah yang terpicu oleh batch ini'},
         },
     },
 }
@@ -380,9 +451,10 @@ def build():
 
     paths['/integration/v1/bot/posts'] = BOT_PATH
     paths['/integration/v1/market/daily-prices'] = MARKET_PATH
+    paths['/integration/v1/market/quotes'] = QUOTES_PATH
     paths['/integration/v1/orders/events'] = ORDER_EVENTS_PATH
     paths['/integration/v1/orders/accounts'] = ORDER_ACCOUNTS_PATH
-    for name, value in {**BOT_SCHEMAS, **MARKET_SCHEMAS, **ORDER_SCHEMAS}.items():
+    for name, value in {**BOT_SCHEMAS, **MARKET_SCHEMAS, **QUOTE_SCHEMAS, **ORDER_SCHEMAS}.items():
         merge_component(components, 'schemas', name, value, 'integration-api.py')
 
     for prefix, spec in (('Kesehatan', health), ('Riset', research)):
@@ -447,7 +519,7 @@ def build():
         'openapi': '3.1.0',
         'info': {
             'title': 'Rendezvous API Integrasi',
-            'version': '2026.11.30',
+            'version': '2026.12.01',
             'description': (
                 'Semua endpoint server ke server di `/integration/v1`. Setiap request memakai API key integrasi '
                 '(`Authorization: Bearer oik_…`) yang dibuat Super Admin di Hub, Pengaturan → API Integrasi, dengan '

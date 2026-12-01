@@ -29,6 +29,7 @@ const (
 	MaxMessages    = 500
 	MaxPosts       = 50
 	MaxPrices      = 1000
+	MaxQuotes      = 1000
 	MaxOrderEvents = 500
 
 	degradedAfter = 3
@@ -40,6 +41,7 @@ type Store interface {
 	Notify(ctx context.Context, keyID string, messages json.RawMessage, ip string) (json.RawMessage, error)
 	BotPosts(ctx context.Context, keyID string, posts json.RawMessage, ip string) (json.RawMessage, error)
 	MarketPrices(ctx context.Context, keyID string, prices json.RawMessage, ip string) (json.RawMessage, error)
+	MarketQuotes(ctx context.Context, keyID string, batch json.RawMessage, ip string) (json.RawMessage, error)
 	OrderEvents(ctx context.Context, keyID string, events json.RawMessage, ip string) (json.RawMessage, error)
 	OrderAccounts(ctx context.Context, keyID string, known *int64, ip string) (json.RawMessage, error)
 	SystemHealth(ctx context.Context, keyID, ip string) (json.RawMessage, error)
@@ -71,6 +73,8 @@ type endpoint struct {
 	method      string
 	field       string
 	max         int
+	allowEmpty  bool
+	whole       bool
 	call        func(ctx context.Context, keyID string, items json.RawMessage, ip string) (json.RawMessage, error)
 	read        func(ctx context.Context, keyID, ip string, r *http.Request) (json.RawMessage, error)
 	conditional bool
@@ -81,6 +85,7 @@ type Server struct {
 	notify    endpoint
 	botPosts  endpoint
 	market    endpoint
+	quotes    endpoint
 	trades    endpoint
 	accounts  endpoint
 	health    endpoint
@@ -123,6 +128,8 @@ func New(opts Options) *Server {
 		call: opts.Store.BotPosts}
 	s.market = endpoint{name: "market_prices", scope: keys.ScopeMarketData, method: http.MethodPost, field: "prices", max: MaxPrices,
 		call: opts.Store.MarketPrices}
+	s.quotes = endpoint{name: "market_quotes", scope: keys.ScopeMarketData, method: http.MethodPost, field: "quotes", max: MaxQuotes,
+		allowEmpty: true, whole: true, call: opts.Store.MarketQuotes}
 	s.trades = endpoint{name: "order_events", scope: keys.ScopeOrderEvents, method: http.MethodPost, field: "events",
 		max: MaxOrderEvents, call: opts.Store.OrderEvents}
 	s.accounts = endpoint{name: "order_accounts", scope: keys.ScopeOrderEvents, method: http.MethodGet, conditional: true,
@@ -165,6 +172,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ep = &s.botPosts
 	case "/market/daily-prices":
 		ep = &s.market
+	case "/market/quotes":
+		ep = &s.quotes
 	case "/orders/events":
 		ep = &s.trades
 	case "/orders/accounts":
@@ -436,8 +445,15 @@ func (s *Server) readBatch(ep *endpoint, w http.ResponseWriter, r *http.Request)
 	if !ok || json.Unmarshal(raw, &items) != nil {
 		return nil, 0, http.StatusBadRequest, codeInvalidBatch
 	}
-	if len(items) == 0 || len(items) > ep.max {
+	if (len(items) == 0 && !ep.allowEmpty) || len(items) > ep.max {
 		return nil, len(items), http.StatusBadRequest, codeInvalidBatch
+	}
+	if ep.whole {
+		whole, err := json.Marshal(payload)
+		if err != nil {
+			return nil, len(items), http.StatusBadRequest, codeInvalidJSON
+		}
+		return whole, len(items), 0, ""
 	}
 	return raw, len(items), 0, ""
 }
