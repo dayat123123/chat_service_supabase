@@ -12,6 +12,8 @@ Panduan untuk tim backend OLT yang mengirim aktivitas order nasabah **trader** k
 
 Server Rendezvous **tidak pernah memanggil OLT**. Semua koneksi dibuka dari OLT.
 
+Alamat di semua contoh: `https://<domain API>` (produksi, selalu https, termasuk bila dipanggil dari jaringan internal). Satu-satunya pengecualian adalah server dev kantor: `http://192.168.0.235:8000`.
+
 ```
 OLT order engine ──(status order berubah / trade match)──▶ pengirim OLT
                                                               │ cek cust_id di daftar trader (memori)

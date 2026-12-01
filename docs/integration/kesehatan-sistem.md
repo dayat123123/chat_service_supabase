@@ -27,7 +27,7 @@ Panduan untuk tim aplikasi internal yang ingin menampilkan kesehatan server Rend
    curl.exe -sS "https://<domain API>/integration/v1/system/health" -H "Authorization: Bearer $env:HEALTH_KEY"
    ```
 
-   Di server dev kantor, `<domain API>` adalah `192.168.0.235:8000` dengan `http://`. Alamat persisnya juga tertulis di Hub, di kartu **API kesehatan sistem**.
+   Alamat di semua contoh: `https://<domain API>` (produksi, selalu https, termasuk bila dipanggil dari jaringan internal). Satu-satunya pengecualian adalah server dev kantor: `http://192.168.0.235:8000`. Alamat persisnya juga tertulis di Hub, di kartu **API kesehatan sistem**.
 
 Respons berhasil berupa JSON yang diawali `"api_version": 1` dan `"status": "ok"`, `"warning"`, atau `"critical"`.
 

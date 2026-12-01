@@ -7,6 +7,8 @@ Panduan untuk tim OLT yang mengirim harga saham ke Rendezvous. Ada dua kiriman:
 
 Tidak ada data nasabah yang dikirim atau dibutuhkan. Kedua kiriman memakai API key yang sama (izin **Kirim harga harian**, `market_data`).
 
+Alamat di semua contoh: `https://<domain API>` (produksi, selalu https, termasuk bila dipanggil dari jaringan internal). Satu-satunya pengecualian adalah server dev kantor: `http://192.168.0.235:8000`.
+
 | | |
 |---|---|
 | Endpoint | `POST /integration/v1/market/daily-prices` |
