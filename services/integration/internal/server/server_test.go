@@ -114,6 +114,10 @@ func (f *fakeStore) MarketPrices(_ context.Context, keyID string, items json.Raw
 	return f.do("market_prices", keyID, items, ip)
 }
 
+func (f *fakeStore) MarketQuotes(_ context.Context, keyID string, items json.RawMessage, ip string) (json.RawMessage, error) {
+	return f.do("market_quotes", keyID, items, ip)
+}
+
 func (f *fakeStore) OrderEvents(_ context.Context, keyID string, items json.RawMessage, ip string) (json.RawMessage, error) {
 	return f.do("order_events", keyID, items, ip)
 }

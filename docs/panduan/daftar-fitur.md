@@ -66,6 +66,7 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | Fitur | Deskripsi singkat |
 |---|---|
 | **Notifikasi** | Kotak notifikasi dengan badge, push komunitas, push transaksi OLT, ringkasan watchlist harian, preferensi per jenis, dan jam tenang |
+| **Alert harga** | Nasabah memasang alert di halaman saham: harga naik ke atau turun ke angka tertentu, naik/turun N% hari ini, atau bergerak N% dari harga acuan pribadi (misalnya harga beli). Notifikasi datang ±30 detik setelah harga menyentuhnya, dengan daftar **Alert saya** (aktif dan riwayat) |
 | **Banner & Popup promo** | Banner strip di atas feed dan popup promo di tengah layar, dengan frekuensi sekali, harian, atau setiap buka aplikasi |
 
 ![Notifikasi](gambar/fitur/app-notifikasi.jpg)
@@ -115,6 +116,7 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | **Komunitas → Notifikasi** | Kampanye notifikasi atau push ke segmen nasabah, dengan statistik dibuka dan diketuk |
 | **Komunitas → Moderasi** | Antrean laporan, konten dan gambar yang ditahan, indikasi manipulasi pasar, banding, dan sanksi user |
 | **Komunitas → Room saham** | Slow mode, pin pesan, dan moderator room |
+| **Komunitas → Alert harga** | Nyalakan alert harga, atur batas alert per nasabah, per saham, dan jumlah saham, masa berlaku, saham dikecualikan, serta pantau kiriman harga intraday dari OLT |
 | **Komunitas → Indeks** | Kelola daftar indeks dan instrumen untuk tab filter Stream |
 | **Komunitas → Akun resmi** | Kelola foto, nama, dan pratinjau akun resmi, dengan audit setiap perubahan |
 | **Komunitas → Fitur & versi** | Nyala/matikan fitur sosial, kill switch, dan versi minimum aplikasi per platform |
@@ -177,7 +179,7 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | **link-preview** | Membuat pratinjau tautan dengan aman |
 | **share-link** | Halaman publik tautan berbagi post (`/p/<kode>`) dengan pratinjau, tombol buka aplikasi, dan file verifikasi App Links / Universal Links |
 | **notifier** | Mengirim push ke HP lewat Firebase |
-| **integration** | API untuk sistem OLT: notifikasi transaksi, bot resmi, dan data order untuk Berbagi Trade |
+| **integration** | API untuk sistem OLT: notifikasi transaksi, bot resmi, harga harian dan intraday (Jejak ide, alert harga), dan data order untuk Berbagi Trade |
 | **research** | Riset otomatis tanpa AI (saat ini laporan keuangan emiten dari XBRL bursa), diposting sebagai kartu riset setelah disetujui, dengan dokumen sumber (PDF/XLSX laporan asli) yang diperiksa antivirus |
 | **nasabah-gateway** | Jembatan aman dari Hub ke csAdmin OLT |
 | **janitor** | Membersihkan file milik akun yang dihapus |
@@ -196,6 +198,7 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | **API notifEngine** | `POST /integration/v1/notify/messages` untuk notifikasi transaksi, dana, pasar, info, dan promo dari sistem OLT ke nasabah, per nasabah atau siaran |
 | **Bot resmi** | `POST /integration/v1/bot/posts` agar sistem OLT bisa memposting otomatis atas nama akun resmi |
 | **Riset** | `POST /integration/v1/research` untuk mengirim data riset (saat ini XBRL laporan keuangan emiten), dan `POST /integration/v1/research/{id}/documents` untuk melampirkan PDF/XLSX laporan aslinya; hasilnya tampil sebagai kartu riset di Stream setelah disetujui staf |
+| **Harga saham** | `POST /integration/v1/market/daily-prices` setiap hari bursa (Jejak ide) dan `POST /integration/v1/market/quotes` setiap 30 detik selama jam bursa (alert harga), lihat [harga-pasar.md](../integration/harga-pasar.md) |
 | **Berbagi Trade** | Backend OLT menarik daftar trader lewat `GET /integration/v1/orders/accounts` dan mengirim order serta trade rekening itu lewat `POST /integration/v1/orders/events` (lihat [aktivitas-order.md](../integration/aktivitas-order.md)) |
 | **Pengaduan tamu** | Tombol "Tidak bisa masuk? Hubungi CS" di halaman login memanggil `openCommunityGuestSupport` |
 | **Kill switch & update paksa** | `appVersion` dan `onUpdateRequired` agar Hub bisa memaksa update atau mematikan fitur sosial |

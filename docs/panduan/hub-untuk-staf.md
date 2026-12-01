@@ -764,7 +764,7 @@ Tab di menu **Komunitas** dikelompokkan supaya mudah dicari. Tab yang tampil tet
 | Kelompok | Tab |
 |---|---|
 | **Konten** | Postingan resmi, Riset, Notifikasi, Akun resmi |
-| **Pengawasan** | Moderasi, Room saham, Jejak ide |
+| **Pengawasan** | Moderasi, Room saham, Jejak ide, Alert harga |
 | **Aplikasi** | Indeks, Fitur & versi, Tab Stream |
 | **Analitik** | Analitik (Super Admin), termasuk statistik tautan berbagi |
 
@@ -878,6 +878,17 @@ Nasabah bisa menambah kartu ide di postingan: saham, **bullish** atau **bearish*
 - **Pengaturan** (Super Admin, terkunci): aktif/mati (bawaan **mati**), batas ide aktif per orang (bawaan 20), batas ide yang diikuti (100), batas waktu harga acuan (15:50 WIB, sebelum pre-closing), pilihan jangka, ambang lonjakan harga (45%), batas tinjau lonjakan (7 hari), dan saham yang dikecualikan. Akun baru dan saham di Papan Pemantauan Khusus tidak bisa membuat ide.
 
 Data harga dikirim OLT dengan API key berizin **Kirim harga harian** (Pengaturan → API Integrasi). Panduan untuk tim OLT ada di `docs/integration/harga-pasar.md`.
+
+### 5.4b Alert harga (tab **Alert harga**, izin Moderasi konten atau Super Admin)
+
+Nasabah memasang alert dari halaman saham di aplikasi, lalu menerima notifikasi saat harga menyentuh kondisinya. Ada empat jenis: **Harga naik ke** (≥ target), **Harga turun ke** (≤ target), **Perubahan harian** (naik/turun N% dari penutupan sebelumnya), dan **Dari harga acuan** (bergerak N% dari harga acuan pribadi, bawaannya harga saat alert dipasang). Setiap alert terpicu sekali, lalu bisa diaktifkan lagi oleh nasabah. Notifikasinya mengikuti preferensi **Pasar** dan jam tenang nasabah.
+
+- **Status data intraday**: kiriman terakhir dari OLT, jumlah saham hari ini, dan hitungan batch, baris, baris tidak valid, dan alert terpicu hari ini. OLT mengirim cuplikan harga setiap 30 detik selama jam bursa. Bila tidak ada kiriman lebih dari batas data basi (bawaan 3 menit) di jam bursa, halaman ini dan **Kesehatan sistem** menampilkan peringatan dan alert tidak dinilai sampai data masuk lagi; hubungi tim OLT.
+- **Ringkasan**: alert aktif, nasabah, saham, terpicu hari ini dan 7 hari, kedaluwarsa, dan dibatalkan karena aksi korporasi, serta saham yang paling banyak dipasangi alert.
+- **Aksi korporasi**: bila harga acuan bursa sebuah saham berubah jauh dari penutupan kemarin (≥ ambang lonjakan Jejak ide, bawaan 45%), misalnya karena stock split, alert lama saham itu dibatalkan otomatis dan nasabahnya diberi tahu untuk memasang ulang. Saham yang sedang ditinjau di **Jejak ide → Lonjakan harga** juga tidak dinilai sampai ditinjau.
+- **Pengaturan** (Super Admin, terkunci): aktif/mati (bawaan **mati**), maks. alert aktif per nasabah (20), maks. alert aktif per saham (5), maks. saham berbeda yang bisa dipasangi alert per nasabah (10), pilihan masa berlaku (7, 30, 90 hari; bisa ditambah 180), batas data basi (3 menit), retensi riwayat alert (90 hari), dan saham yang dikecualikan. Semua perubahan tercatat di Jejak Audit.
+
+Nyalakan fitur setelah kiriman intraday dari OLT terlihat lancar di kartu status. Data intraday dikirim dengan API key yang sama dengan harga harian (`POST /integration/v1/market/quotes`, panduan di `docs/integration/harga-pasar.md` bagian 5).
 
 ### 5.5 Akun resmi (tab **Akun resmi**, izin Kelola akun resmi)
 
