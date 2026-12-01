@@ -25,6 +25,8 @@ Order match ──▶ notifEngine ──POST /integration/v1/notify/messages {cu
 
 Tidak ada koneksi dari server sosial ke OLT. Arah panggilan selalu OLT → server sosial.
 
+Alamat di semua contoh: `https://<domain API>` (produksi, selalu https, termasuk bila dipanggil dari jaringan internal). Satu-satunya pengecualian adalah server dev kantor: `http://192.168.0.235:8000`.
+
 ## 1. Klaim `accounts` di token sosial
 
 Tambahkan satu klaim opsional di payload token sosial (format token lengkap: [docs/olt-integration.md](../olt-integration.md)):
@@ -71,7 +73,7 @@ Tambahkan satu klaim opsional di payload token sosial (format token lengkap: [do
 
 | Item | Nilai |
 |---|---|
-| URL produksi | `https://<domain API sosial>/integration/v1/notify/messages` |
+| URL produksi | `https://<domain API>/integration/v1/notify/messages` |
 | Header wajib | `Authorization: Bearer <API key integrasi>` dan `Content-Type: application/json`. Header `apikey` (anon key) tidak diperlukan sejak 23 November 2026; bila masih dikirim, diabaikan |
 | API key integrasi | Dibuat Super Admin di web CS. Berawalan `oik_`, **hanya ditampilkan sekali**. Simpan di konfigurasi rahasia notifEngine, jangan di kode atau log |
 | Izin (scope) | `notify`. Target selain `cust_id` dan `olt_user_id` (siaran) butuh izin tambahan `notify_broadcast` |
@@ -118,7 +120,7 @@ Tanpa `channels`, push transaksi **hanya** dikirim ke HP dan tidak masuk kotak n
 ### Contoh `curl`
 
 ```bash
-curl -sS -X POST "https://api.contoh.co.id/integration/v1/notify/messages" \
+curl -sS -X POST "https://<domain API>/integration/v1/notify/messages" \
   -H "Authorization: Bearer $OLT_INTEGRATION_KEY" \
   -H "Content-Type: application/json" \
   -H "X-Request-Id: notif-batch-000123" \
@@ -182,18 +184,18 @@ Untuk informasi pasar, IPO, pengumuman layanan, atau promo ke banyak nasabah sek
 - **Statistik dibuka/diketuk** (sejak `0088`): aplikasi melaporkan `report_notification_event('opened'|'tapped', notification_id, null, broadcast_id)` (lihat [docs/social](../social/README.md#statistik-dibukadiketuk-notifikasi-0088)). Satu kali per nasabah per event; `tapped` juga dihitung `opened`. Hasilnya `opened`, `tapped`, `open_rate`, `tap_rate` (persen dari `recipients`) di `cs_api.integration_broadcasts`.
 
 ```bash
-curl -sS -X POST "https://api.contoh.co.id/integration/v1/notify/messages" \
+curl -sS -X POST "https://<domain API>/integration/v1/notify/messages" \
   -H "Authorization: Bearer $OLT_BROADCAST_KEY" -H "Content-Type: application/json" \
   -d '{"messages":[{"id":"ipo-ABCD-20261103","target":{"audience":"all"},"kind":"olt.ipo.offer","category":"promo",
         "title":{"id":"IPO ABCD dibuka","en":"ABCD IPO is open"},"body":"Masa penawaran 3–5 Nov 2026","ttl_seconds":86400}]}'
 
-curl -sS -X POST "https://api.contoh.co.id/integration/v1/notify/messages" \
+curl -sS -X POST "https://<domain API>/integration/v1/notify/messages" \
   -H "Authorization: Bearer $OLT_BROADCAST_KEY" -H "Content-Type: application/json" \
   -d '{"messages":[{"id":"ca-BBCA-suspend-20261103","target":{"audience":"stock_watchers","stock":"BBCA"},
         "kind":"olt.corporate_action.suspend","category":"important","channels":["push","inbox"],
         "title":"BBCA disuspensi bursa","body":"Perdagangan BBCA dihentikan sementara mulai sesi I."}]}'
 
-curl -sS -X POST "https://api.contoh.co.id/integration/v1/notify/messages" \
+curl -sS -X POST "https://<domain API>/integration/v1/notify/messages" \
   -H "Authorization: Bearer $OLT_BROADCAST_KEY" -H "Content-Type: application/json" \
   -d '{"messages":[{"id":"rdn-maint-20261103","target":{"olt_user_ids":["1001","1002"]},"kind":"olt.rdn.maintenance",
         "title":"Pemeliharaan RDN","body":"Top up RDN tidak tersedia pukul 23.00–24.00 WIB."}]}'
@@ -235,7 +237,7 @@ Untuk notifikasi pribadi yang terikat ke login, bukan ke rekening, misalnya aler
 - Disarankan `collapse_key` per saham (alert yang lebih baru menimpa yang lama di HP), `ttl_seconds` pendek (mis. `3600`), dan `id` yang unik per pemicu (mis. `pa-<alert_id>-<YYYYMMDD>`) supaya kirim ulang tidak membuat push ganda.
 
 ```bash
-curl -sS -X POST "https://api.contoh.co.id/integration/v1/notify/messages" \
+curl -sS -X POST "https://<domain API>/integration/v1/notify/messages" \
   -H "Authorization: Bearer $OLT_INTEGRATION_KEY" -H "Content-Type: application/json" \
   -d '{"messages":[{"id":"pa-8812-20261118","target":{"olt_user_id":"1001"},"kind":"olt.price_alert.above",
         "title":"BBCA menyentuh 10.000","body":"Harga BBCA naik ke 10.000 (target ≥ 10.000)",
@@ -263,7 +265,7 @@ Jawaban:
 Untuk sistem otomatis (berita pasar, aksi korporasi) yang memposting atas nama **akun resmi**. Butuh API key dengan izin `bot_post`; key itu terikat ke satu akun resmi yang dipilih Super Admin. Postingan langsung terbit (tanpa persetujuan empat mata) dan diberi label **Bot** di feed.
 
 ```bash
-curl -sS -X POST "https://api.contoh.co.id/integration/v1/bot/posts" \
+curl -sS -X POST "https://<domain API>/integration/v1/bot/posts" \
   -H "Authorization: Bearer $BOT_KEY" -H "Content-Type: application/json" \
   -d '{"posts":[{"id":"ca-BBCA-20261103-dividen","body":"Aksi korporasi $BBCA: dividen tunai Rp 270/saham, cum date 10 Nov 2026."}]}'
 ```
@@ -293,7 +295,7 @@ Untuk aplikasi internal yang ingin menampilkan kesehatan sistem sendiri, misalny
 
 | Item | Nilai |
 |---|---|
-| URL | `https://<domain API sosial>/integration/v1/system/health` dan `https://<domain API sosial>/integration/v1/system/nodes` |
+| URL | `https://<domain API>/integration/v1/system/health` dan `https://<domain API>/integration/v1/system/nodes` |
 | Metode | `GET`, tanpa body |
 | Header wajib | `Authorization: Bearer <API key integrasi>` saja. Header `apikey` (anon key) tidak diperlukan |
 | Izin (scope) | `health_read`. Buat key khusus di Hub, **Pengaturan → API Integrasi → Buat API key**, centang **Baca kesehatan sistem**. Setelah dibuat, Hub langsung menampilkan alamat dan contoh request dengan key itu |
@@ -318,7 +320,7 @@ Yang sengaja **tidak** dikirim keluar walau tampil di Hub:
 ### Contoh
 
 ```bash
-curl -sS "https://api.contoh.co.id/integration/v1/system/health" \
+curl -sS "https://<domain API>/integration/v1/system/health" \
   -H "Authorization: Bearer $INTEGRATION_KEY"
 ```
 

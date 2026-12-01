@@ -34,8 +34,6 @@ Panduan untuk tim yang mengirim data riset ke Rendezvous, misalnya backend OLT, 
      --data-binary "@instance.zip"
    ```
 
-   Di server dev kantor, `<domain API>` adalah `192.168.0.235:8000` dengan `http://`.
-
 4. **Lampirkan dokumen sumber** (opsional) dengan `id` dari respons. Detailnya ada di bagian 4a:
    ```bash
    curl -sS -X POST "https://<domain API>/integration/v1/research/<id>/documents?name=Laporan%20Keuangan%20BBCA%20Q3%202026.pdf" \
@@ -48,6 +46,8 @@ Panduan untuk tim yang mengirim data riset ke Rendezvous, misalnya backend OLT, 
    ```bash
    curl -sS "https://<domain API>/integration/v1/research/<id>" -H "Authorization: Bearer $RESEARCH_KEY"
    ```
+
+Alamat di semua contoh: `https://<domain API>` (produksi, selalu https, termasuk bila dipanggil dari jaringan internal). Satu-satunya pengecualian adalah server dev kantor: `http://192.168.0.235:8000`.
 
 Untuk mengirim banyak file dari satu folder di Windows, pakai skrip [scripts/research/kirim-riset.ps1](../../scripts/research/kirim-riset.ps1) (bagian 6).
 
