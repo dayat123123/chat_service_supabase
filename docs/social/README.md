@@ -884,7 +884,7 @@ Room saham tidak mengirim `room_activity` per anggota (terlalu mahal). Daftar ch
 
 Event yang diterima setiap klien dihitung ke `REALTIME_MAX_EVENTS_PER_SECOND`, yang bawaannya sekarang 10.000. Lihat [produksi.md](../panduan/produksi.md#batas-realtime).
 
-## Teks dua bahasa (`0224`, `0225`)
+## Teks dua bahasa (`0224`–`0228`)
 
 Server tidak lagi mengirim kalimat berbahasa Indonesia sebagai satu-satunya isi untuk hal yang dibaca nasabah. Klien menyusun teks dari kode dan nilai, atau memilih versi bahasa.
 
@@ -914,3 +914,31 @@ Staf bisa mengisi versi Inggris (opsional) untuk banner/popup, kampanye notifika
 - Versi Bahasa Indonesia tetap yang mengikat untuk dokumen hukum. Tampilkan `language` bila perlu memberi tahu bahwa versi Inggris belum tersedia.
 - Notifikasi info (`announcement` dengan `notice_id`) membawa `title_en`, `body_en` (cuplikan ≤ 280 karakter), dan `cta_label_en` bila ada. Notifikasi kampanye (`announcement` dengan `campaign_id`) membawa `title_en` dan `body_en`. Push memakai keduanya untuk perangkat `en`.
 - Klien lama yang tidak mengirim `p_language` tetap menerima bahasa Indonesia.
+
+### Angka di error batas (`0227`)
+
+`details` error berikut kini berisi string JSON, bukan kalimat. `message` (kode) tidak berubah.
+
+| Kode | `details` |
+|---|---|
+| `too_many_links`, `too_many_mentions`, `too_many_stock_tags` | `{"max": 3}` (angka dari pengaturan) |
+| `price_alert_limit`, `price_alert_stock_limit`, `price_alert_stocks_limit` | `{"max": 20}` |
+| `idea_limit`, `idea_follow_limit` | `{"max": n}` |
+| `pin_limit`, `too_many_targets`, `subscription_limit`, `too_many_rooms` | `{"max": n}` |
+| `query_too_short` | `{"min": 2}` |
+| `edit_window_expired` (postingan/komentar), `edit_window_closed` (pesan chat) | `{"minutes": 15}` |
+| `attachment_too_large` (chat) | `{"max_bytes": 5242880}` |
+| `attachment_too_long` (video chat CS) | `{"max_seconds": n}` |
+| `invalid_idea_levels` (target di sisi yang salah dari harga terakhir) | `{"direction": "bullish", "last_price": 8700}` |
+
+`invalid_idea_levels` untuk harga batas yang berada di sisi target tetap berupa kalimat (tanpa angka). Error lain yang belum tercantum di sini masih berupa kalimat; klien menampilkan teks sendiri dari kode.
+
+### Jenis pratinjau chat (`0228`)
+
+`last_message_preview` tetap diisi seperti sebelumnya (`[lampiran]`, `[pesan dihapus]`, kalimat kejadian grup) untuk klien lama. Kolom baru memberi tahu klien kapan harus menyusun teksnya sendiri:
+
+- `chat_rooms.last_message_kind`, `get_my_rooms`/`get_my_room` (`last_message_kind`, `last_message_payload`), dan `get_room_previews` (`rooms[].last_message_kind`, `rooms[].last_message_payload`).
+- Nilai: `text` (pakai pratinjau apa adanya), `attachment`, `deleted`, `group_event` (payload berisi `event`, `actor_id`, `actor_name`, dan parameter seperti `target_name`, `name`, `setting`, `value`), atau jenis pesan sistem CS (`system`, `quick_reply`, `help_link`, `identity_request`, `csat`; payload berisi `code` dan `texts` `{id, en}`).
+- `room_activity` membawa `preview_kind` dan `preview_payload` dengan arti yang sama.
+- `get_message_requests` mendapat kolom `last_message_kind` (`text` atau `attachment`).
+- Trigger `chat_rooms_32_message_kind` mengisi jenisnya setiap kali pratinjau berubah, jadi semua jalur yang menulis pratinjau (kirim, edit, hapus, antrean room saham, retensi) ikut benar. Pesan teks yang kebetulan berbunyi `[lampiran]` tetap `text`.

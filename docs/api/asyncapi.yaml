@@ -495,7 +495,9 @@ components:
                       message_id: {type: string, format: uuid}
                       sender_id: {type: [string, "null"], format: uuid}
                       created_at: {type: string, format: date-time}
-                      preview: {type: string, description: "Cuplikan ≤ 120 karakter atau `[lampiran]`"}
+                      preview: {type: string, description: "Cuplikan ≤ 120 karakter, `[lampiran]`, atau `[pesan dihapus]`"}
+                      preview_kind: {type: string, description: "Jenis pratinjau (`0228`): `text`, `attachment`, `deleted`, `group_event`, atau jenis pesan sistem CS. Klien menyusun teks sendiri untuk selain `text`"}
+                      preview_payload: {type: [object, "null"], description: "Payload pesan untuk `group_event` dan pesan sistem CS (`0228`)"}
 
     RoomRemovedEvent:
       name: room_removed

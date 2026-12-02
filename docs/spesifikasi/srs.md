@@ -2102,7 +2102,7 @@ Modul ini mencakup chat sosial nasabah di dalam aplikasi OLT: pesan langsung (DM
 | Deskripsi | Sistem harus mengirim aktivitas room ke topik pribadi setiap anggota DM, grup, dan CS agar daftar chat dan penanda terkirim diperbarui tanpa membuka room. |
 | Aktor | Sistem |
 | Prakondisi | Klien join `user:<uid>`. |
-| Proses dan aturan | 1) Event `room_activity` `{room_id, room_type, message_id, sender_id, created_at, preview}` untuk DM, grup, dan room CS (hanya ke nasabah), satu per anggota yang tidak terlibat blokir dengan pengirim (0098). <br>2) Room saham tidak mengirim aktivitas per anggota (lihat FR-CHAT-41). <br>3) Event `room_removed` dengan `reason` `hidden`, `left`, atau `group_deleted` memberi tahu perangkat lain untuk membuang room dari daftar (0154, 0157). |
+| Proses dan aturan | 1) Event `room_activity` `{room_id, room_type, message_id, sender_id, created_at, preview, preview_kind, preview_payload}` untuk DM, grup, dan room CS (hanya ke nasabah), satu per anggota yang tidak terlibat blokir dengan pengirim (0098, 0228). <br>2) Room saham tidak mengirim aktivitas per anggota (lihat FR-CHAT-41). <br>3) Event `room_removed` dengan `reason` `hidden`, `left`, atau `group_deleted` memberi tahu perangkat lain untuk membuang room dari daftar (0154, 0157). |
 | Keluaran | Event `room_activity`, `room_removed` |
 | Kode error | — |
 | Antarmuka | Realtime topik `user:<user_id>`; Library: `CommunityChatList` |
@@ -2180,7 +2180,7 @@ Modul ini mencakup chat sosial nasabah di dalam aplikasi OLT: pesan langsung (DM
 | Deskripsi | Sistem harus menyediakan RPC ringan untuk pratinjau dan jumlah belum dibaca room saham di daftar chat, dengan interval polling yang diatur server. |
 | Aktor | Library, Nasabah |
 | Prakondisi | Daftar chat terlihat, aplikasi di depan, online. |
-| Proses dan aturan | 1) `get_room_previews(p_room_ids)` maks. 50 id, read-only; hanya room saham yang diikuti pemanggil, id lain diabaikan (0107, 0154). <br>2) Respons `{poll_seconds, rooms:[{room_id, last_message_at, last_message_preview, last_message_sender_id, unread_count, cursor}]}`. <br>3) `rooms.preview_poll_seconds` bawaan 15; klien menjepit ke 5 dtk–5 mnt dan mengacak × 0,75–1,25. <br>4) Pratinjau room saham yang sedang ramai diperbarui lewat antrean `private.room_preview_queue` oleh job `chat-room-preview` tiap 10 detik bila kunci baris sedang dipegang (0102). |
+| Proses dan aturan | 1) `get_room_previews(p_room_ids)` maks. 50 id, read-only; hanya room saham yang diikuti pemanggil, id lain diabaikan (0107, 0154). <br>2) Respons `{poll_seconds, rooms:[{room_id, last_message_at, last_message_preview, last_message_sender_id, last_message_kind, last_message_payload, unread_count, cursor}]}` (0228). <br>3) `rooms.preview_poll_seconds` bawaan 15; klien menjepit ke 5 dtk–5 mnt dan mengacak × 0,75–1,25. <br>4) Pratinjau room saham yang sedang ramai diperbarui lewat antrean `private.room_preview_queue` oleh job `chat-room-preview` tiap 10 detik bila kunci baris sedang dipegang (0102). |
 | Keluaran | `jsonb` pratinjau |
 | Kode error | `401 not_authenticated`; `400 too_many_rooms` |
 | Antarmuka | RPC `get_room_previews`; Library: `CommunityChatList` (`TickerMode`) |
@@ -2193,7 +2193,7 @@ Modul ini mencakup chat sosial nasabah di dalam aplikasi OLT: pesan langsung (DM
 | Deskripsi | Sistem harus menjaga pratinjau pesan terakhir setiap room tetap sesuai dengan pesan terbaru yang terlihat, termasuk saat pesan diedit atau dihapus. |
 | Aktor | Sistem |
 | Prakondisi | Pesan `visible`. |
-| Proses dan aturan | 1) Pratinjau = cuplikan 120 karakter, atau `[lampiran]` bila tanpa teks (0173). <br>2) Pesan `held`/`hidden` tidak memperbarui pratinjau. <br>3) Edit pesan terakhir memperbarui pratinjau dan mengirim `message_edited` (0154). <br>4) Hapus pesan terakhir mengganti pratinjau menjadi `[pesan dihapus]` dan mengirim `room_activity` ke anggota DM/grup (0179). <br>5) Pratinjau dan waktu tidak ditampilkan kepada pengguna yang `cleared_at`-nya lebih baru (0154). |
+| Proses dan aturan | 1) Pratinjau = cuplikan 120 karakter, atau `[lampiran]` bila tanpa teks (0173). <br>2) Pesan `held`/`hidden` tidak memperbarui pratinjau. <br>3) Edit pesan terakhir memperbarui pratinjau dan mengirim `message_edited` (0154). <br>4) Hapus pesan terakhir mengganti pratinjau menjadi `[pesan dihapus]` dan mengirim `room_activity` ke anggota DM/grup (0179). <br>5) Pratinjau dan waktu tidak ditampilkan kepada pengguna yang `cleared_at`-nya lebih baru (0154). <br>6) `last_message_kind` (`text`, `attachment`, `deleted`, `group_event`, jenis pesan sistem CS) dan `last_message_payload` (kode event dan parameternya) diisi trigger setiap kali pratinjau berubah, supaya klien menyusun teks pratinjau sesuai bahasa (0228). |
 | Keluaran | `chat_rooms.last_message_*` |
 | Kode error | — |
 | Antarmuka | Trigger `messages_after_insert`, `messages_61_edit_preview`, `messages_62_delete_preview` |
@@ -6561,7 +6561,7 @@ Kanal realtime memakai Supabase Realtime (protokol Phoenix `vsn=1.0.0`) di `wss:
 | `room:{roomId}` | Ya | `room_state` | Database | Bentuk sama dengan `get_stock_room_state` (slow mode, pesan tersemat, moderator) | Nasabah |
 | `room:{roomId}` | Ya | `room_deleted` | Database | `room_id`, `reason`, `actor_id`, `actor_name` | Nasabah |
 | `room:{roomId}` | Ya | presence | Klien | `presence.key` = id sendiri; hanya untuk status online di DM | Nasabah |
-| `user:{userId}` | Ya | `room_activity` | Database | `id`, `room_id`, `room_type` (`direct`, `group`, `support`), `message_id`, `sender_id`, `created_at`, `preview` (≤ 120 karakter); room saham tidak mengirim event ini | Nasabah |
+| `user:{userId}` | Ya | `room_activity` | Database | `id`, `room_id`, `room_type` (`direct`, `group`, `support`), `message_id`, `sender_id`, `created_at`, `preview` (≤ 120 karakter), `preview_kind`, `preview_payload`; room saham tidak mengirim event ini | Nasabah |
 | `user:{userId}` | Ya | `room_removed` | Database | `room_id`, `reason` (`hidden`, `left`, `group_deleted`), `actor_*` | Nasabah |
 | `cs:room:{roomId}` | Ya | `message` | Database | Sinyal ringan `id`, `room_id`, `ticket_id`, `client_id`; isi lengkap di `room:{roomId}` | Nasabah (chat CS), staf |
 | `cs:queue` | Ya | `ticket`, `agent_status`, `alert` (perlu konfirmasi daftar lengkap) | Database | Perubahan antrean tiket dan status agen | Staf CS dan Super Admin (0028–0038) |

@@ -31,7 +31,8 @@ info:
 
     Error RPC memakai format PostgREST. Kode stabil untuk program ada di `message` bila `code` berawalan `PT`
     (status HTTP = tiga digit setelah `PT`). `details` dan `hint` boleh berisi teks bebas; untuk `slow_mode`,
-    `details` berisi jumlah detik tunggu.
+    `details` berisi jumlah detik tunggu. Untuk error batas (`0227`) dan `alert_already_met` (`0224`), `details`
+    berisi string JSON dengan angkanya, misalnya `{"max": 20}`; daftar lengkapnya ada di `docs/social/README.md`.
 
     ```json
     {"code": "PT403", "message": "dm_not_allowed", "details": null, "hint": null}
@@ -1136,6 +1137,8 @@ paths:
                         last_message_at: {oneOf: [{$ref: "#/components/schemas/Timestamp"}, {type: "null"}]}
                         last_message_preview: {type: ["string", "null"]}
                         last_message_sender_id: {oneOf: [{$ref: "#/components/schemas/Uuid"}, {type: "null"}]}
+                        last_message_kind: {type: ["string", "null"], description: "Jenis pesan terakhir (`0228`): `text`, `attachment`, `deleted`, `group_event`, atau jenis pesan sistem CS (`system`, `quick_reply`, `help_link`, `identity_request`, `csat`); `null` bila belum ada pesan"}
+                        last_message_payload: {type: ["object", "null"], description: "Payload pesan terakhir untuk `group_event` dan pesan sistem CS (kode event dan parameternya, atau `texts` `{id, en}`); `null` untuk jenis lain"}
                         unread_count: {type: integer, maximum: 100}
                         cursor: {$ref: "#/components/schemas/Cursor"}
         default: {$ref: "#/components/responses/RpcError"}
@@ -1832,6 +1835,8 @@ components:
         only_admins_send: {type: ["boolean", "null"]}
         only_admins_edit: {type: ["boolean", "null"]}
         pinned_at: {oneOf: [{$ref: "#/components/schemas/Timestamp"}, {type: "null"}], description: "Waktu saya menyematkan chat ini (`0193`); selalu `null` untuk chat CS"}
+        last_message_kind: {type: ["string", "null"], description: "Jenis pesan terakhir (`0228`): `text`, `attachment`, `deleted`, `group_event`, atau jenis pesan sistem CS (`system`, `quick_reply`, `help_link`, `identity_request`, `csat`); `null` bila belum ada pesan"}
+        last_message_payload: {type: ["object", "null"], description: "Payload pesan terakhir untuk `group_event` dan pesan sistem CS (kode event dan parameternya, atau `texts` `{id, en}`); `null` untuk jenis lain"}
         cursor: {$ref: "#/components/schemas/Cursor"}
 
     RoomMember:
@@ -1984,6 +1989,7 @@ components:
         last_message_preview: {type: ["string", "null"]}
         last_message_at: {oneOf: [{$ref: "#/components/schemas/Timestamp"}, {type: "null"}]}
         created_at: {$ref: "#/components/schemas/Timestamp"}
+        last_message_kind: {type: string, enum: [text, attachment], description: "Jenis pesan terakhir (`0228`)"}
 
     StockRoomState:
       type: object
