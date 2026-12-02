@@ -181,9 +181,14 @@ func TestProcessBuildsTheReportPayload(t *testing.T) {
 	if p.Kind != KindFinancialReport || p.Document.Version != 1 || p.Document.Headline == "" || len(p.Document.Blocks) == 0 {
 		t.Fatalf("document = %+v", p.Document)
 	}
+	if p.DocumentEN.Version != 1 || p.DocumentEN.Badge != "Automatic summary" ||
+		!strings.HasPrefix(p.DocumentEN.Headline, "Net profit for Q3") || len(p.DocumentEN.Blocks) != len(p.Document.Blocks) {
+		t.Fatalf("document_en = %+v", p.DocumentEN)
+	}
 	body, _ := json.Marshal(&p)
 	if !strings.Contains(string(body), `"warnings":[]`) || !strings.Contains(string(body), `"facts":{"current":{`) ||
-		!strings.Contains(string(body), `"kind":"financial_report"`) || !strings.Contains(string(body), `"document":{"version":1`) {
+		!strings.Contains(string(body), `"kind":"financial_report"`) || !strings.Contains(string(body), `"document":{"version":1`) ||
+		!strings.Contains(string(body), `"document_en":{"version":1,"badge":"Automatic summary"`) {
 		t.Fatalf("payload JSON = %.300s", body)
 	}
 	if counts, _, busy := w.Counts(); counts[ResultDone] != 1 || busy {

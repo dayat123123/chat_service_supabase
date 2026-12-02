@@ -1,6 +1,6 @@
 # API Kirim Riset
 
-Panduan untuk tim yang mengirim data riset ke Rendezvous, misalnya backend OLT, pengambil data dari vendor, atau skrip di PC kantor. Setiap kiriman diurai otomatis, diringkas, lalu menjadi postingan resmi yang menunggu persetujuan staf di Hub dan tampil sebagai kartu riset di aplikasi. Jenis yang didukung saat ini: **laporan keuangan emiten** (file XBRL `instance.zip` dari IDX). Dokumen sumbernya (PDF atau XLSX laporan keuangan dari IDX) bisa ikut dikirim supaya nasabah bisa membaca laporan aslinya dari postingan.
+Panduan untuk tim yang mengirim data riset ke Rendezvous, misalnya backend OLT, pengambil data dari vendor, atau skrip di PC kantor. Setiap kiriman diurai otomatis, diringkas, lalu menjadi postingan resmi yang menunggu persetujuan staf di Hub dan tampil sebagai kartu riset di aplikasi. Jenis yang didukung saat ini: **laporan keuangan emiten** (file XBRL `instance.zip` dari IDX). Dokumen sumbernya (PDF atau XLSX laporan keuangan dari IDX) bisa ikut dikirim supaya nasabah bisa membaca laporan aslinya dari postingan. Kartu riset otomatis juga memuat versi bahasa Inggris untuk pengguna aplikasi berbahasa Inggris (server migrasi `0226`, layanan `research` 0.4.0); pengirim tidak perlu mengubah apa pun.
 
 | | |
 |---|---|

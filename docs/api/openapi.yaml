@@ -1326,6 +1326,10 @@ paths:
               properties:
                 p_platform: {type: ["string", "null"], enum: [android, ios, web, windows, macos, linux, null]}
                 p_app_version: {type: ["string", "null"], example: "3.4.0"}
+                p_language:
+                  type: ["string", "null"]
+                  example: en
+                  description: Bahasa aplikasi. `en` (atau `en-US`) mengembalikan versi Inggris banner bila ada; selain itu bahasa Indonesia.
       responses:
         "200":
           description: Konfigurasi

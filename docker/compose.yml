@@ -1085,7 +1085,7 @@ services:
     labels: ["olt.autoheal=true"]
     build:
       context: ../services/research
-    image: olt-social/research:0.3.2
+    image: olt-social/research:0.4.0
     networks: [app]
     depends_on:
       migrate:

@@ -511,7 +511,7 @@ Semua event membawa `actor_id` dan `actor_name`. Pesan sistem dibuat dengan klai
 
 Daftar flag **tetap**: aplikasi hanya membaca delapan kunci `search`, `trending`, `bookmarks`, `post_edit`, `message_reactions`, `share_post_to_chat`, `notification_prefs`, `analytics` (`private.known_feature_flags()`). Kunci yang tidak ada di `flags` dianggap **mati** oleh aplikasi. Flag baru tidak bisa dibuat dan flag tidak bisa dihapus; di web CS (Komunitas → Fitur & versi) setiap fitur hanya punya sakelar nyala/mati. Menambah fitur baru = migrasi baru yang memperluas daftar.
 
-### `get_client_config(p_platform = null, p_app_version = null)` → `jsonb` (`anon` dan `authenticated`)
+### `get_client_config(p_platform = null, p_app_version = null, p_language = null)` → `jsonb` (`anon` dan `authenticated`)
 
 ```json
 {"social_enabled": true,
@@ -883,3 +883,34 @@ Room saham tidak mengirim `room_activity` per anggota (terlalu mahal). Daftar ch
 ### Batas tenant
 
 Event yang diterima setiap klien dihitung ke `REALTIME_MAX_EVENTS_PER_SECOND`, yang bawaannya sekarang 10.000. Lihat [produksi.md](../panduan/produksi.md#batas-realtime).
+
+## Teks dua bahasa (`0224`, `0225`)
+
+Server tidak lagi mengirim kalimat berbahasa Indonesia sebagai satu-satunya isi untuk hal yang dibaca nasabah. Klien menyusun teks dari kode dan nilai, atau memilih versi bahasa.
+
+### Detail error (`0224`)
+
+- `409 alert_already_met`: `details` berisi string JSON, bukan kalimat. Untuk `price_above`, `price_below`, dan `ref_change` isinya `{"stock_code": "BBCA", "price": 8700}`. Untuk `day_change` isinya `{"stock_code": "BBCA", "change_pct": 5.25}` (bertanda, titik desimal). Kode error lain tidak berubah.
+
+### Payload notifikasi (`0224`)
+
+- `idea`: selain `stock_code`, `direction`, `status`, `void_reason`, dan `change_pct`, payload membawa `target_price`, `stop_price`, `entry_price`, `result_price`, `resolved_date` (ISO), dan `days_used`. `title`/`body` berbahasa Indonesia tetap ada untuk klien lama.
+- `appeal`: klien menyusun teks dari `status` (`accepted`/`rejected`) dan `target_type`. `title`/`body` lama tetap ada.
+- `trade_share`: `title` dan `body` disimpan sebagai objek `{"id": "...", "en": "..."}`.
+- Push `idea`, `appeal`, dan `quote` kini punya teks Inggris untuk perangkat berbahasa `en`.
+
+### Konten staf dalam bahasa Inggris (`0225`)
+
+Staf bisa mengisi versi Inggris (opsional) untuk banner/popup, kampanye notifikasi, judul pengumuman, dan dokumen hukum. RPC berikut menerima `p_language` (`en`, `en-US`, `en_GB` → Inggris; selain itu atau kosong → Indonesia). Nama dan bentuk field tidak berubah; isinya diganti versi Inggris bila ada, selain itu tetap bahasa Indonesia.
+
+| RPC | Field yang mengikuti bahasa |
+|---|---|
+| `get_client_config(p_platform, p_app_version, p_language)` | `banners[].title`, `body`, `cta_label` |
+| `get_app_notice(p_id, p_language)` | `title`, `body`, `cta_label`; tambahan `language` (`en`/`id`) |
+| `get_legal_documents(p_language)` | `title`, `body`, `change_summary`; tambahan `language` |
+| `get_pending_consents(p_language)` | `title`, `body`; tambahan kolom `language` |
+| `get_pinned_posts(p_scope, p_stock_code, p_language)` | `title` (pengumuman) |
+
+- Versi Bahasa Indonesia tetap yang mengikat untuk dokumen hukum. Tampilkan `language` bila perlu memberi tahu bahwa versi Inggris belum tersedia.
+- Notifikasi info (`announcement` dengan `notice_id`) membawa `title_en`, `body_en` (cuplikan ≤ 280 karakter), dan `cta_label_en` bila ada. Notifikasi kampanye (`announcement` dengan `campaign_id`) membawa `title_en` dan `body_en`. Push memakai keduanya untuk perangkat `en`.
+- Klien lama yang tidak mengirim `p_language` tetap menerima bahasa Indonesia.

@@ -4,6 +4,31 @@ Langkah tambahan yang dibutuhkan saat memperbarui server ke rilis tertentu, terb
 
 Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
+## 2 Desember 2026
+
+### Versi bahasa Inggris untuk konten staf (migrasi `0225`, Hub)
+
+- **Hub:** editor Banner & Popup, Komunitas → Notifikasi, Komunitas → Postingan resmi (judul pengumuman), dan Kepatuhan → Dokumen hukum punya bagian **Versi bahasa Inggris (opsional)**. Peninjau melihat versi Inggris sebelum menyetujui.
+- **Aplikasi:** pengguna berbahasa Inggris menerima versi Inggris untuk banner dan popup, notifikasi info, notifikasi kampanye (termasuk push), judul pengumuman tersemat, dan dokumen hukum. Bila versi Inggris kosong, versi bahasa Indonesia yang tampil. Aplikasi perlu library `rendezvous_community` versi berikutnya yang mengirim bahasa pengguna; versi lama tetap menerima bahasa Indonesia.
+- **Aturan:** versi Inggris notifikasi, pengumuman, dan dokumen hukum hanya bisa diubah selama masih draf, jadi ikut ditinjau empat mata. Staf yang mengisi versi Inggris dokumen hukum dihitung sebagai pengubah draf dan tidak bisa menyetujuinya sendiri.
+- **Belum termasuk:** nama topik tiket (sudah dua bahasa sejak awal) dan syarat Berbagi Trade di layar pengajuan.
+
+### Kartu riset dalam bahasa Inggris (migrasi `0226`, layanan `research` 0.4.0)
+
+- Kartu riset laporan keuangan kini dibuat dalam dua bahasa. Pengguna aplikasi berbahasa Inggris melihat judul, kalimat utama, angka, poin, dan disclaimer dalam bahasa Inggris, contohnya "Net profit for Q3 up 18.2% YoY". Notifikasi otomatis untuk pemantau saham ikut punya versi Inggris.
+- Pengirim data riset tidak perlu mengubah apa pun. Laporan yang diolah sebelum pembaruan ini tetap hanya berbahasa Indonesia.
+- Aplikasi memilih versi kartu sesuai bahasa setelah memakai library `rendezvous_community` versi berikutnya. Aplikasi lama tetap menampilkan versi Indonesia.
+- **Cara pasang:** langkah update biasa. `make up` membangun image `olt-social/research:0.4.0` dan menjalankan migrasi.
+- **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`).
+
+### Notifikasi dan pesan error bisa dua bahasa (migrasi `0224`)
+
+- **Push ke HP berbahasa Inggris** kini memakai teks Inggris untuk notifikasi Jejak ide, keputusan banding, dan kutipan postingan. Sebelumnya notifikasi ide dan banding terkirim dalam bahasa Indonesia, dan push kutipan hanya berjudul "Notifikasi baru".
+- **Notifikasi Jejak ide** di kotak masuk kini juga menyimpan angka mentah (target, harga batas, harga acuan, harga hasil, tanggal selesai, jumlah hari), sehingga aplikasi bisa menyusun kalimatnya sesuai bahasa pengguna. Judul dan isi lama tetap ada untuk aplikasi versi lama.
+- **Notifikasi Berbagi Trade** di kotak masuk menyimpan judul dan isi dalam dua bahasa.
+- **Pesan error "kondisi alert sudah terpenuhi"** kini berisi kode saham dan harga (atau persentase) sebagai data, bukan kalimat berbahasa Indonesia. Aplikasi dengan library `rendezvous_community` 2.9.2 menampilkannya sesuai bahasa pengguna; versi lama menampilkan teks umum.
+- **Cara pasang:** langkah update biasa (`git pull --ff-only`, lalu `make up`). Tidak ada pengaturan baru.
+
 ## 1 Desember 2026
 
 ### Alert harga (migrasi `0223`, layanan `integration` 0.6.0, Hub, library 2.8.0)
