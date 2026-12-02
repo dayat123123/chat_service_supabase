@@ -600,6 +600,7 @@ Ada dua **Tampilan**: **Strip atas** (pengumuman singkat di bagian atas aplikasi
    - Bila **Empat mata notifikasi info** dinyalakan di Pengaturan → Persetujuan → Aturan empat mata, staf lain (Super Admin atau Fitur & Banner) menekan **Setujui** atau **Tolak** (wajib beralasan) di baris banner. Pembuat tidak bisa menyetujui buatannya sendiri.
    - Mengubah banner tidak membuat notifikasi baru. Matikan sakelar ini untuk banner yang tidak perlu masuk notifikasi.
 7. Periksa **Pratinjau** di sisi kanan (strip, atau ponsel kecil untuk popup), lalu simpan.
+   - **Versi bahasa Inggris (opsional)**: judul, isi, dan label tombol untuk pengguna aplikasi berbahasa Inggris, juga dipakai di notifikasi info dan push-nya. Bila diisi, judul wajib; isi wajib bila isi bahasa Indonesia terisi; label tombol wajib bila label bahasa Indonesia terisi. Bila kosong, versi bahasa Indonesia yang tampil.
 8. Daftar banner menampilkan jenis (**Strip**/**Popup**), status (**Terjadwal**, **Aktif**, **Selesai**), dan ringkasan statistik (tayang, klik, CTR). Tombol grafik di setiap baris membuka **Statistik**: tayang, klik, tutup, pengguna unik, CTR, dan rincian 7 hari terakhir. Satu pengguna dihitung paling banyak sekali per hari (WIB) untuk setiap jenis event; data disimpan 180 hari, kecuali tayang dan tutup terakhir tiap pengguna yang disimpan selama banner masih aktif agar frekuensinya tetap berlaku. Statistik strip (tayang, klik tombol, tutup) baru tercatat dari aplikasi dengan library 1.39.0; sebelumnya hanya popup yang tercatat.
 9. **Skema deep link**: tautan banner boleh `https://` atau deep link aplikasi dengan skema yang diizinkan (ditampilkan di bawah kolom tautan). Daftar skemanya diatur Super Admin di **Pengaturan → Integrasi → Integrasi aplikasi**.
 10. Aplikasi menerima paling banyak 10 banner aktif, urut prioritas. Banner yang sudah ditutup pengguna tidak muncul lagi untuk akun itu; untuk menampilkan ulang ke semua orang, buat banner baru. Menghapus banner ikut menghapus statistik dan gambarnya.
@@ -705,6 +706,7 @@ Aturan keamanan konten komunitas. Tabnya:
 **Syarat & Ketentuan**, **Pedoman Komunitas**, dan **Kebijakan Privasi** yang disetujui nasabah di aplikasi.
 
 1. **Draf baru** atau **Buat dari versi berlaku**. Isi **Judul**, **Isi dokumen**, **Yang berubah** (ringkasan untuk nasabah), dan **Tanggal berlaku (WIB)** (kosong = berlaku segera setelah disetujui). Cek **Pratinjau**.
+   - **Versi bahasa Inggris (opsional)**: judul dan isi wajib diisi bersama, ringkasan perubahan boleh kosong. Versi bahasa Indonesia tetap yang mengikat; versi Inggris hanya tampil untuk pengguna aplikasi berbahasa Inggris. Versi Inggris ikut ditinjau dan hanya bisa diubah selama masih draf. Staf yang mengisinya dihitung sebagai pengubah draf, jadi tidak bisa menyetujuinya sendiri.
 2. **Simpan draf**, lalu **Ajukan untuk persetujuan**. Draf yang diajukan tidak bisa diubah; **Tarik kembali** dulu bila perlu.
 3. Staf Kepatuhan lain **Tinjau**, lalu **Setujui & terbitkan** / **Setujui & jadwalkan**, atau **Tolak** dengan alasan. Bila hanya ada satu staf Kepatuhan aktif, ia boleh menyetujui sendiri dan Jejak Audit menandainya sebagai persetujuan sendiri.
 4. Versi terjadwal bisa dibatalkan dengan **Batalkan jadwal** sebelum berlaku.
@@ -795,6 +797,8 @@ Semua tindakan yang meminta **Alasan** (5–500 karakter) tercatat di Jejak Audi
 5. **Waktu terbit**: **Segera setelah disetujui** atau **Jadwalkan**.
 6. **Simpan draf** atau **Simpan & ajukan**.
 
+Khusus **Pengumuman**, judul bisa diberi **versi bahasa Inggris (opsional)** (3–80 karakter) untuk pengguna aplikasi berbahasa Inggris. Isi postingan tidak diterjemahkan.
+
 **Postingan berbentuk kartu:** di **Tampilan**, pilih **Kartu** alih-alih **Teks biasa**. Isi **Judul** dan **Kalimat utama** (wajib), lalu **Kode saham**, **Label kecil**, **Subjudul**, dan **Disclaimer** bila perlu. Susun isinya dengan **Tambah blok**:
 
 - **Paragraf**: teks biasa.
@@ -820,8 +824,9 @@ Lainnya: **Lepas sematan**, **Sematkan lagi**, **Batalkan** (postingan tidak ter
 2. **Saat diketuk**: **Buka kotak notifikasi**, **Buka postingan resmi**, atau **Buka tautan** (https).
 3. **Segmen penerima**: **Semua pengguna**, **Pemantau saham**, **Pengguna baru**, **Pengguna tidak aktif**, **Platform**, atau **Pengikut akun resmi**. Hub menampilkan perkiraan jumlah penerima.
 4. **Waktu kirim**: **Segera setelah disetujui** atau **Jadwalkan**.
-5. **Simpan & ajukan**. Staf lain menyetujui dengan **Setujui & kirim**, atau **Tolak**.
-6. Setelah terkirim, detail menampilkan jumlah push **terkirim**, **menunggu**, dan **gagal**.
+5. Opsional: **Versi bahasa Inggris** (judul 3–120 dan isi 3–500 karakter, diisi bersama). Perangkat berbahasa Inggris menerima versi ini; bila kosong, versi bahasa Indonesia yang terkirim. Peninjau melihat kedua versi.
+6. **Simpan & ajukan**. Staf lain menyetujui dengan **Setujui & kirim**, atau **Tolak**.
+7. Setelah terkirim, detail menampilkan jumlah push **terkirim**, **menunggu**, dan **gagal**.
 
 > Notifikasi ke **Semua pengguna** sampai ke seluruh pengguna aplikasi. Periksa ejaan, tautan, dan jadwal sebelum menyetujui. Notifikasi yang sudah terkirim tidak bisa ditarik.
 
