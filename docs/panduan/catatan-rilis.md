@@ -6,12 +6,20 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 2 Desember 2026
 
+### Angka di pesan error dan pratinjau chat dua bahasa (migrasi `0227`, `0228`)
+
+- **Pesan error batas** (misalnya "maksimal 20 alert", "maksimal 3 chat disematkan", "kata kunci minimal 2 karakter", batas waktu edit, ukuran gambar) kini mengirim angkanya sebagai data. Aplikasi bisa menampilkan angka itu dalam bahasa pengguna; aplikasi lama tetap menampilkan teks umum.
+- **Pratinjau daftar chat** kini memberi tahu jenis pesan terakhir: teks, lampiran, pesan dihapus, kejadian grup, atau pesan sistem CS. Aplikasi bisa menulis "Attachment" atau "Message deleted" untuk pengguna berbahasa Inggris, bukan "[lampiran]" dan "[pesan dihapus]". Kejadian grup (anggota ditambahkan, nama grup diubah, dan lainnya) ikut bisa diterjemahkan. Aplikasi lama tidak berubah.
+- Perlu library `rendezvous_community` versi berikutnya untuk tampil di aplikasi.
+- **Cara pasang:** langkah update biasa (`git pull --ff-only`, lalu `make up`). Migrasi `0228` mengisi jenis pratinjau untuk semua room yang sudah ada dalam satu kali jalan.
+
 ### Versi bahasa Inggris untuk konten staf (migrasi `0225`, Hub)
 
 - **Hub:** editor Banner & Popup, Komunitas → Notifikasi, Komunitas → Postingan resmi (judul pengumuman), dan Kepatuhan → Dokumen hukum punya bagian **Versi bahasa Inggris (opsional)**. Peninjau melihat versi Inggris sebelum menyetujui.
 - **Aplikasi:** pengguna berbahasa Inggris menerima versi Inggris untuk banner dan popup, notifikasi info, notifikasi kampanye (termasuk push), judul pengumuman tersemat, dan dokumen hukum. Bila versi Inggris kosong, versi bahasa Indonesia yang tampil. Aplikasi perlu library `rendezvous_community` versi berikutnya yang mengirim bahasa pengguna; versi lama tetap menerima bahasa Indonesia.
 - **Aturan:** versi Inggris notifikasi, pengumuman, dan dokumen hukum hanya bisa diubah selama masih draf, jadi ikut ditinjau empat mata. Staf yang mengisi versi Inggris dokumen hukum dihitung sebagai pengubah draf dan tidak bisa menyetujuinya sendiri.
 - **Belum termasuk:** nama topik tiket (sudah dua bahasa sejak awal) dan syarat Berbagi Trade di layar pengajuan.
+- **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`).
 
 ### Kartu riset dalam bahasa Inggris (migrasi `0226`, layanan `research` 0.4.0)
 
@@ -19,7 +27,6 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 - Pengirim data riset tidak perlu mengubah apa pun. Laporan yang diolah sebelum pembaruan ini tetap hanya berbahasa Indonesia.
 - Aplikasi memilih versi kartu sesuai bahasa setelah memakai library `rendezvous_community` versi berikutnya. Aplikasi lama tetap menampilkan versi Indonesia.
 - **Cara pasang:** langkah update biasa. `make up` membangun image `olt-social/research:0.4.0` dan menjalankan migrasi.
-- **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`).
 
 ### Notifikasi dan pesan error bisa dua bahasa (migrasi `0224`)
 

@@ -82,7 +82,7 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | **Offline** | Cache lokal per user, dan pesan teks yang gagal terkirim dikirim ulang otomatis |
 | **Kill switch & versi minimum** | Fitur sosial bisa dimatikan dari server (chat CS tetap jalan), dan aplikasi bisa dipaksa update |
 | **Kustomisasi tampilan** | Tema mengikuti aplikasi OLT. Bubble chat, kartu post, badge, dan ikon bisa diganti |
-| **Dua bahasa (ID/EN)** | Teks aplikasi, pesan error, notifikasi, dan push mengikuti bahasa aplikasi. Banner, notifikasi info, kampanye, judul pengumuman, dokumen hukum, dan kartu riset otomatis tampil dalam bahasa Inggris bila versi Inggrisnya tersedia, selain itu bahasa Indonesia |
+| **Dua bahasa (ID/EN)** | Teks aplikasi, pesan error (termasuk angka batasnya), pratinjau daftar chat, notifikasi, dan push mengikuti bahasa aplikasi. Banner, notifikasi info, kampanye, judul pengumuman, dokumen hukum, dan kartu riset otomatis tampil dalam bahasa Inggris bila versi Inggrisnya tersedia, selain itu bahasa Indonesia |
 | **Analitik** | Event anonim seperti buka feed, buat post, ketuk saham, dan klik order dari sosial. Isi teks tidak pernah dikirim |
 | **Berbagi Trade** | Trader yang disetujui Kepatuhan membagikan order yang sudah match ke pelanggannya setelah jeda minimal 15 menit. Bawaan mati, dinyalakan Kepatuhan dari Hub |
 
