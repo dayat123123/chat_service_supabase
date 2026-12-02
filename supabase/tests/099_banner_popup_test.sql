@@ -123,7 +123,7 @@ select is(:'popup'::jsonb - array['id', 'starts_at', 'ends_at', 'created_by', 'u
                      'frequency', 'daily', 'audience', 'new_users', 'audience_days', 7, 'platforms', '[]'::jsonb,
                      'min_app_version', null, 'max_app_version', null, 'dismissible', true, 'priority', 50,
                      'status', 'active',
-                     'stats', '{"impressions": 0, "clicks": 0, "dismissals": 0, "unique_viewers": 0, "ctr": null}'::jsonb),
+                     'stats', '{"impressions": 0, "clicks": 0, "dismissals": 0, "unique_viewers": 0, "ctr": null}'::jsonb, 'translations', '{}'::jsonb),
   'Popup tersimpan lengkap dengan statistik kosong');
 select cs_api.admin_save_banner(null, 'Strip info', p_frequency => 'every_open', p_audience => 'all',
                                 p_audience_days => 30, p_priority => 5) as strip \gset

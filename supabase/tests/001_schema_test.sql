@@ -29,10 +29,10 @@ select is(
   (select count(*)::int
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')
-     and p.oid <> 'public.get_client_config(text,text)'::regprocedure),
+     and p.oid <> 'public.get_client_config(text,text,text)'::regprocedure),
   0, 'anon tidak bisa memanggil RPC apa pun selain konfigurasi klien');
 select ok(
-  has_function_privilege('anon', 'public.get_client_config(text,text)', 'EXECUTE'),
+  has_function_privilege('anon', 'public.get_client_config(text,text,text)', 'EXECUTE'),
   'Konfigurasi klien (kill switch, versi minimum) bisa dibaca sebelum login');
 
 select ok(
