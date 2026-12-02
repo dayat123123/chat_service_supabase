@@ -132,7 +132,7 @@ services:
       <<: *deploy
       replicas: 2
   research:
-    image: ${REGISTRY}/olt-social/research:0.3.2
+    image: ${REGISTRY}/olt-social/research:0.4.0
     deploy:
       <<: *deploy
       replicas: 1

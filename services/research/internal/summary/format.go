@@ -7,6 +7,10 @@ import (
 )
 
 func number(v float64, decimals int) string {
+	return formatNumber(v, decimals, '.', ',')
+}
+
+func formatNumber(v float64, decimals int, group, point byte) string {
 	scale := math.Pow10(decimals)
 	rounded := math.Floor(math.Abs(v)*scale+0.5+1e-9) / scale
 	text := strconv.FormatFloat(rounded, 'f', decimals, 64)
@@ -17,12 +21,12 @@ func number(v float64, decimals int) string {
 	}
 	for i, r := range whole {
 		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte('.')
+			b.WriteByte(group)
 		}
 		b.WriteRune(r)
 	}
 	if frac != "" {
-		b.WriteByte(',')
+		b.WriteByte(point)
 		b.WriteString(frac)
 	}
 	return b.String()

@@ -173,6 +173,7 @@ type payload struct {
 	Metrics     analysis.Metrics   `json:"metrics"`
 	Summary     string             `json:"summary"`
 	Document    summary.Document   `json:"document"`
+	DocumentEN  summary.Document   `json:"document_en"`
 	Warnings    []analysis.Warning `json:"warnings"`
 }
 
@@ -309,6 +310,7 @@ func (w *Worker) prepare(ctx context.Context, job *store.Job) (*payload, error) 
 		Metrics:     res.Metrics,
 		Summary:     summary.Render(meta, res.Metrics),
 		Document:    summary.Build(meta, res.Metrics),
+		DocumentEN:  summary.BuildEnglish(meta, res.Metrics),
 		Warnings:    warnings,
 	}, nil
 }

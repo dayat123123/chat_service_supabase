@@ -58,7 +58,7 @@ Hub (unggah) ────┘                               │
 | Saluran | Kampanye `cs.community_campaigns` biasa: audiens `stock` = `entity_code`, tertaut ke postingan, status `scheduled` dengan `send_at` = terbit + `research.notify_delay_seconds` (bawaan 120). Dikirim cron `cs-community` sebagai notifikasi `announcement` (lonceng + push), jadi aplikasi tidak perlu diubah dan statistik bukanya ikut tercatat |
 | Dilewati | `disabled` (saklar `research_config.notify_watchers` mati), `older_period` (ada laporan jenis dan emiten sama dengan `period_end` lebih baru), `stale` (`period_end` lebih tua dari `research.notify_max_age_days`, bawaan 183), `revision` (periode yang sama sudah dikabarkan) |
 | Unggahan beruntun | Kampanye `scheduled` milik periode yang sama atau lebih lama dari emiten itu dibatalkan saat periode lebih baru terbit (`replaced`), jadi unggahan Q2 + Q3 sekaligus hanya mengabarkan Q3 |
-| Judul dan isi | `$KODE · <judul kartu>` (maks. 120) dan headline kartu (fallback nama emiten) |
+| Judul dan isi | `$KODE · <judul kartu>` (maks. 120) dan headline kartu (fallback nama emiten); bila laporan punya `document_en`, terjemahan Inggris kampanye dibuat dari kartu Inggris (`0226`) |
 | Pengaturan | Super Admin di Hub, `cs_api.research_save_config(p_official_account, p_auto_publish, p_notify_watchers)`; `p_notify_watchers` null = tidak berubah. Tercatat `research.config`; setiap kampanye tercatat `research.notify` |
 | Gagal | Kesalahan saat membuat kampanye tidak menggagalkan terbitnya postingan; laporan ditandai `failed` dan staf bisa mengirim manual dari Komunitas → Notifikasi |
 
@@ -66,7 +66,7 @@ Hub (unggah) ────┘                               │
 
 Dokumen adalah tata letak sebagai data: server menentukan isi dan urutannya, aplikasi merender blok-blok itu berurutan. Jenis blok baru bisa ditambahkan tanpa mengubah aplikasi lama, karena blok yang tidak dikenal dilewati. Format kartu yang sama dipakai postingan riset dan postingan resmi yang dibuat staf di Hub.
 
-Lampiran di postingan (maks. satu): `{"type": "card", "source": "research" | "manual", "stock_code", "document"}`, ditambah `research_id` dan `kind` bila `source` = `research`. Lampiran ini tidak punya `path`, jadi library lama mengabaikannya dan tetap menampilkan teks polos. Hanya layanan riset dan staf (lewat `cs_api.community_save_post`) yang bisa membuatnya; pengguna yang mencoba mendapat `400 invalid_attachments`.
+Lampiran di postingan (maks. satu): `{"type": "card", "source": "research" | "manual", "stock_code", "document"}`, ditambah `research_id` dan `kind` bila `source` = `research`, serta `document_en` opsional (versi bahasa Inggris, bentuk sama, `0226`). Lampiran ini tidak punya `path`, jadi library lama mengabaikannya dan tetap menampilkan teks polos. Hanya layanan riset dan staf (lewat `cs_api.community_save_post`) yang bisa membuatnya; pengguna yang mencoba mendapat `400 invalid_attachments`.
 
 | Field | Isi |
 |---|---|
@@ -84,7 +84,7 @@ Lampiran di postingan (maks. satu): `{"type": "card", "source": "research" | "ma
 | `callout` | `title`, `text` |
 | `metrics` | `metrics`: `label`, `value`, `change`, `trend` (`up`/`down`/`flat`) |
 
-Database memeriksa bentuk dasar dokumen (`private.card_document_valid`: versi, judul dan kalimat utama wajib, 1–20 blok, jenis blok dikenal, ukuran ≤ 32 KB). Teks sudah diformat dalam bahasa Indonesia; aplikasi menampilkannya apa adanya.
+Database memeriksa bentuk dasar dokumen (`private.card_document_valid`: versi, judul dan kalimat utama wajib, 1–20 blok, jenis blok dikenal, ukuran ≤ 32 KB). Teks sudah diformat dalam bahasa Indonesia; aplikasi menampilkannya apa adanya. Kartu riset otomatis juga membawa `document_en` (angka format Inggris, mis. `Rp45.20 billion`) untuk pengguna aplikasi berbahasa Inggris; `document_en` yang tidak valid dibuang tanpa menggagalkan laporan.
 
 ### Kartu dari Hub
 
@@ -130,7 +130,7 @@ Di **Komunitas → Postingan resmi → Buat postingan**, staf bisa memilih tampi
 | Tabel | Isi |
 |---|---|
 | `private.research_files` | Satu baris per masukan: sumber (`api` + key / `hub` + staf), lokasi file, sidik, status (`queued`, `processing`, `done`, `duplicate`, `rejected`), percobaan, alasan penolakan |
-| `private.research_reports` | Satu baris per hasil unik: `kind`, emiten, periode, audit, mata uang, template, `facts`, `metrics`, `document`, `summary`, `warnings`, revisi (`supersedes`, `superseded_at`), postingan |
+| `private.research_reports` | Satu baris per hasil unik: `kind`, emiten, periode, audit, mata uang, template, `facts`, `metrics`, `document`, `document_en`, `summary`, `warnings`, revisi (`supersedes`, `superseded_at`), postingan |
 | `private.research_documents` | Satu baris per dokumen sumber: file laporan asalnya, sumber, lokasi di `post-files`, nama, jenis, ukuran, sidik, status pemeriksaan, alasan penolakan |
 | `private.research_config` | Akun resmi yang memposting dan saklar posting otomatis (Super Admin, tercatat di jejak audit) |
 
