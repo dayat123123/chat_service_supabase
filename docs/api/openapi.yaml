@@ -837,6 +837,43 @@ paths:
               schema: {$ref: "#/components/schemas/MentionPolicy"}
         default: {$ref: "#/components/responses/RpcError"}
 
+  /rest/v1/rpc/get_watchlist_auto_watch:
+    post:
+      tags: [Permintaan DM]
+      operationId: getWatchlistAutoWatch
+      summary: Pantau otomatis saham dari watchlist trading (sejak 0229)
+      description: "Pengaturan per akun, ikut tersinkron antarperangkat. Server hanya menyimpan pilihannya; aplikasi host yang menambah atau menghapus `stock_watchers` mengikuti watchlist. Belum pernah diatur → `{\"enabled\": false}`."
+      responses:
+        "200":
+          description: Pengaturan saat ini
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/WatchlistAutoWatch"}
+        default: {$ref: "#/components/responses/RpcError"}
+
+  /rest/v1/rpc/set_watchlist_auto_watch:
+    post:
+      tags: [Permintaan DM]
+      operationId: setWatchlistAutoWatch
+      summary: Ubah pantau otomatis dari watchlist (sejak 0229)
+      description: "`p_enabled` null → `400 invalid_value`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_enabled]
+              properties:
+                p_enabled: {type: boolean}
+      responses:
+        "200":
+          description: Pengaturan setelah diubah
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/WatchlistAutoWatch"}
+        default: {$ref: "#/components/responses/RpcError"}
+
   /rest/v1/rpc/get_message_requests:
     post:
       tags: [Permintaan DM]
@@ -1964,6 +2001,12 @@ components:
       required: [policy]
       properties:
         policy: {type: string, enum: [everyone, following, none]}
+
+    WatchlistAutoWatch:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
 
     DmRequestState:
       type: object
