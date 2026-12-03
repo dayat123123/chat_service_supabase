@@ -4,6 +4,15 @@ Langkah tambahan yang dibutuhkan saat memperbarui server ke rilis tertentu, terb
 
 Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
+## 3 Desember 2026
+
+### Pantau otomatis saham dari watchlist (migrasi `0229`)
+
+- **Aplikasi:** pengguna bisa menyalakan "saham yang ditambahkan ke watchlist ikut dipantau" di pengaturan Komunitas & Privasi. Bawaannya mati, dan pilihannya tersimpan di server sehingga sama di semua perangkat.
+- Pengaturan ini ikut dalam ekspor data pengguna dan terhapus saat akun dihapus.
+- Perlu library `rendezvous_community` versi berikutnya untuk tampil di aplikasi; aplikasi lama tidak berubah.
+- **Cara pasang:** langkah update biasa (`git pull --ff-only`, lalu `make up`).
+
 ## 2 Desember 2026
 
 ### Angka di pesan error dan pratinjau chat dua bahasa (migrasi `0227`, `0228`)

@@ -415,6 +415,15 @@ Pengguna memilih siapa yang boleh menyebutnya dengan `@`. Library: `rendezvous_c
 - Hanya pesan `visible` yang tidak terhapus. Event grup (`group_event`) dan DM tidak berubah.
 - **Tes:** `supabase/tests/150_group_mentions_test.sql`.
 
+### Pantau otomatis dari watchlist trading (`0229`)
+
+Saklar per akun "saham yang ditambahkan ke watchlist ikut dipantau", bawaan mati. Saklarnya disimpan server supaya sama di semua perangkat; yang menambah dan menghapus pantauan adalah aplikasi host, bukan server.
+
+- **Penyimpanan:** tabel `private.watchlist_preferences` (`user_id`, `auto_watch`), RLS aktif, hanya lewat RPC. Ikut terhapus saat akun dihapus (trigger `profiles_73_watchlist_preferences_forget`).
+- **RPC:** `get_watchlist_auto_watch()` → `{"enabled"}` (`false` bila belum diatur); `set_watchlist_auto_watch(p_enabled boolean)` → `{"enabled"}`, `400 invalid_value` untuk null. Keduanya `authenticated`. `export_my_data` menyertakan `watchlist_auto_watch`.
+- **Tulis pantauan massal:** klien boleh menyisipkan sampai 100 baris `stock_watchers` sekali kirim lewat PostgREST (`on_conflict=user_id,stock_code`, `Prefer: resolution=ignore-duplicates`) dan menghapus dengan `user_id=eq.<saya>&stock_code=in.(...)`. Tidak ada rate limit di tabel ini. Kode dinormalkan trigger (huruf besar, tanpa `$`, alias ke kode utama), jadi `bbca` dan `BBCA` dalam satu batch tetap satu baris. Satu kode tidak valid menggagalkan seluruh batch dengan `23514 invalid_stock_code`. Hapus mencocokkan kode yang sudah tersimpan (kode utama), bukan alias.
+- **Tes:** `supabase/tests/205_watchlist_auto_watch_test.sql`.
+
 ### Hapus akun lalu login lagi (`0174`)
 
 Hapus akun (`delete_my_account`) boleh dilakukan berkali-kali. Setelah jeda bergabung lagi (`0175`, di bawah), login berikutnya lewat auth-bridge mengaktifkan kembali profil yang sama (ID dari login OLT), dengan `trust_level` 0 dan `created_at` baru, sehingga semua batasan akun baru berlaku lagi.
