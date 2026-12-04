@@ -26,12 +26,12 @@ select is(cs.regulatory_deadline(null, 5), null, 'Tanggal kosong menghasilkan te
 
 select ok(cs.is_open('2026-10-30 21:30+07'), 'Jumat 21.30 masih dalam jam layanan');
 select ok(not cs.is_open('2026-10-30 22:00+07'), 'Jumat 22.00 jam layanan sudah tutup');
-select is(cs.next_open_at('2026-10-30 22:30+07'), '2026-10-31 09:00+07'::timestamptz,
-  'Setelah tutup, CS buka lagi Sabtu 09.00');
-select is(cs.next_open_at('2026-10-31 10:00+07'), '2026-10-31 10:00+07'::timestamptz,
+select is(cs.next_open_at('2026-10-30 22:30+07'), '2026-11-02 08:00+07'::timestamptz,
+  'Setelah tutup Jumat, CS buka lagi Senin 08.00 karena Sabtu dan Minggu tutup');
+select is(cs.next_open_at('2026-11-02 10:00+07'), '2026-11-02 10:00+07'::timestamptz,
   'Saat jam layanan, waktu buka berikutnya adalah sekarang');
-select is(cs.next_open_at('2026-12-23 22:30+07'), '2026-12-26 09:00+07'::timestamptz,
-  'CS tutup saat cuti bersama dan Natal, buka lagi Sabtu');
+select is(cs.next_open_at('2026-12-23 22:30+07'), '2026-12-28 08:00+07'::timestamptz,
+  'CS tutup saat cuti bersama, Natal, dan akhir pekan, buka lagi Senin');
 select ok(cs.is_open('2026-12-31 10:00+07') and not cs.is_business_day('2026-12-31'),
   'Libur bursa bukan hari kerja, tetapi CS tetap buka');
 select ok(cs.is_market_hours('2026-11-02 10:00+07'), 'Senin 10.00 termasuk jam bursa');
