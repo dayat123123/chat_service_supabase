@@ -90,6 +90,8 @@ Aturan:
 | `AUTH_BRIDGE_RATE_LIMIT_PER_MINUTE` | Login (tukar token) per IP per menit | 1.500 |
 | `REALTIME_MAX_EVENTS_PER_SECOND` | Batas event chat live seluruh server | 20.000 |
 | `DB_MEMORY` | Batas memori Postgres | 2G |
+| `DB_SHARED_BUFFERS`, `DB_EFFECTIVE_CACHE_SIZE` | Cache Postgres, ±25% dan ±75% dari `DB_MEMORY`. Mengubahnya me-restart database sekali | 512MB, 1536MB |
+| `SERVER_ROLE`, `DB_SERVER` | Peran server (`all`, `db`, `app`) dan IP server database. Diatur `make server-role`, jangan diubah manual ([skalabilitas.md](skalabilitas.md#database-di-server-sendiri)) | `all` |
 | `BACKUP_LOCAL_REPO_DIR` | Folder backup bila tujuan "Folder lokal" (produksi: disk terpisah) | `../backups/restic` |
 
 Daftar lengkap dengan penjelasan ada di `docker/.env.example` dan [produksi.md](produksi.md) bagian 7.
@@ -123,13 +125,16 @@ Jangan pernah menjalankan `make reset` atau `docker volume rm` di server produks
 
 Sentinel memeriksa semua layanan, disk, dan metrik kapasitas setiap ±45 detik. Masalah muncul sebagai alert di **Hub → Pengaturan → Sistem → Kesehatan sistem**, sebagai angka merah pada menu **Pengaturan**, dan dikirim ke Telegram/email setelah kanalnya diisi di **Pengaturan → Sistem → Alert** (lalu **Kirim uji**).
 
-**Kesehatan sistem** (Super Admin) punya tiga tab:
+**Kesehatan sistem** (Super Admin) punya empat tab:
 
 | Tab | Isi |
 |---|---|
 | **Peta layanan** | Semua container di server dan statusnya, diperbarui ±10 detik: lajur Gerbang, API & layanan, Data, Pekerja, Operasional; jumlah replika; CPU, RAM, dan tren CPU per layanan; klik kartu untuk detail replika (uptime, restart, image, probe). Container yang sengaja dimatikan tampil abu-abu bergaris putus |
 | **Status** | Alert terbuka dan riwayat, probe layanan, disk, database, antrean, cron |
+| **Database** | Ukuran database dan pertumbuhannya 7/30 hari, grafik ukuran harian 90 hari, 50 tabel terbesar (ukuran, index, perkiraan baris, pertumbuhan, baris mati), dan 20 query paling berat dari `pg_stat_statements` |
 | **Restart otomatis** | Riwayat dan aturan healer |
+
+**Tab Database.** Ukuran tiap tabel dicatat job `db-capacity-snapshot` setiap jam (menit ke-13) dan disimpan 400 hari, jadi grafik dan kolom pertumbuhan baru terisi setelah beberapa hari berjalan. Gunakan tab ini untuk memutuskan kapan perlu partisi, arsip, atau server database terpisah. Daftar query bisa diurutkan menurut total waktu, rata-rata, paling sering, atau baris terbanyak. Tombol **Atur ulang statistik** mengosongkan angka query (tercatat di audit), berguna sebelum mengukur dampak perubahan seperti index baru.
 
 Peta layanan dibaca healer langsung dari Docker (hanya baca) dan diteruskan sentinel. Bila tertulis "Data terlambat", periksa container `healer` dan `sentinel`. Alamat lama `/system` dialihkan ke halaman ini.
 
@@ -143,6 +148,8 @@ Peta layanan dibaca healer langsung dari Docker (hanya baca) dan diteruskan sent
 | `backup:*` | Backup bermasalah (prioritas tinggi) |
 | `disk:*`, `backup:repository_disk` | Disk hampir penuh |
 | `cron:*` | Job terjadwal di database gagal |
+| `db:table_rows:*`, `db:table_growth:*`, `db:size_growth` | Tabel melewati ±50 juta baris, tabel bertambah ≥ 5 GB seminggu, atau database bertambah ≥ 25% (minimal 2 GB) seminggu. Saatnya merencanakan partisi, arsip, atau server database terpisah |
+| `db:dead_rows:*` | Autovacuum tertinggal: ≥ 5 juta baris mati dan ≥ 20% isi tabel |
 | `healer:gave_up:*`, `healer:systemic`, `healer:stale` | Restart otomatis menyerah, ditahan karena gangguan sistemik, atau healer tidak berjalan |
 
 Rincian setiap alert: [system-health](../system-health/README.md) dan [produksi.md](produksi.md) bagian 7. Tindakan per gejala: [gangguan.md](gangguan.md).

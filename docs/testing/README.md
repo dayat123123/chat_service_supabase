@@ -59,6 +59,11 @@ Setiap VU adalah satu nasabah yang membuka aplikasi tepat setelah bel pembukaan:
    - membaca feed saham dan jumlah notifikasi sekitar tiap 45 detik;
    - membaca `get_notifications` sekali;
    - membuat satu postingan bertanda `$LTPOST` (20% VU).
+6. Fitur yang ditambahkan setelah laporan November, dipanggil seperti aplikasi versi Desember saat dibuka (`APP_EXTRAS`, bawaan menyala):
+   - `get_feed_filters`, lalu `get_feed` dengan tab kedua (`get_feed_filter`), dan tab itu dibaca ulang setiap `FEED_EVERY` detik;
+   - `idea_config` (Jejak ide), `price_alert_config` (alert harga), dan `get_watchlist_auto_watch` (pantau otomatis).
+
+   `APP_EXTRAS=0` mengembalikan skenario November, supaya angkanya bisa dibandingkan langsung dengan [report-2026-11-03.md](report-2026-11-03.md). Server yang belum punya fiturnya menjawab 404 untuk tiga RPC terakhir. Jawaban itu tidak dihitung error, sama seperti aplikasi yang menyembunyikan fiturnya.
 
 Untuk mengukur latensi pengiriman end-to-end, setiap pesan membawa cap waktu pengirim (base36). Penerima mencatat selisihnya dengan waktu terima di metrik `rt_delivery_ms`.
 
@@ -149,6 +154,18 @@ Setiap eksperimen menyalakan beban ringan (30 VU) dan probe REST tiap detik, lal
 Pilih sebagian: `make chaos-test E="realtime valkey"` (Windows `-Experiments "realtime valkey"`).
 
 `kill -9` dijalankan dari container `alpine` dengan `--pid=host`. Ini mensimulasikan crash sungguhan: `docker kill` dianggap stop manual dan tidak memicu restart policy.
+
+## Menjalankan di server LAN (misalnya 192.168.0.235)
+
+Angka laporan November diukur di mesin dev. Untuk tahu kapasitas server Anda sendiri, jalankan uji yang sama di server itu. Uji hanya mau berjalan di profil `dev` dengan OLT dummy, jadi selama uji **login aplikasi OLT ke server itu bisa gagal**. Pilih waktu saat tidak ada yang sedang mengetes aplikasi.
+
+1. Di server, jalankan stack dengan OLT dummy: `.\make.ps1 up -DummyOlt` (Linux: `make up DUMMY_OLT=1`).
+2. Sekali saja: `.\make.ps1 smoke-cs` lalu `.\make.ps1 testkit`.
+3. Uji singkat untuk memastikan alatnya jalan: `.\make.ps1 load-test -Load smoke` (±1,5 menit). Bila banyak `login_failed`, `docker/secrets/olt_jwks` di server itu belum memuat kunci dev (`kid` `dev-olt-1`), karena server memakai kunci OLT asli. Tambahkan kunci dev ke berkas itu (formatnya daftar kunci, jadi kunci OLT asli tetap berlaku), lalu jalankan ulang `.\make.ps1 up -DummyOlt`.
+4. Uji bertahap: `.\make.ps1 load-test -Load step` (±20 menit, berhenti sendiri bila error > 1%).
+5. Bersihkan: `.\make.ps1 loadtest-cleanup`, lalu kembalikan mode server seperti semula (`.\make.ps1 up` dengan opsi yang biasa dipakai).
+
+Hasilnya ada di `tests\results\load-<waktu>\steps.tsv`. Langkah VU terakhir yang masih lolos (error ≤ 1%, p95 kirim pesan dan feed < 2 detik) adalah perkiraan jumlah nasabah aktif bersamaan yang sanggup ditampung server itu. Selama uji, buka juga Hub → Kesehatan sistem → **Database** dan tab Status untuk melihat bagian mana yang pertama kewalahan.
 
 ## Setelah uji
 

@@ -1,0 +1,12 @@
+# SERVER_ROLE=db: this server only runs Postgres for an application server elsewhere on the office
+# LAN. `make up` starts the db service alone and publishes it on DB_LISTEN_ADDR:DB_PUBLISH_PORT.
+# pg_hba.conf only accepts password logins from private ranges. See docs/panduan/skalabilitas.md.
+
+services:
+  db:
+    networks: [data, egress]
+    ports:
+      - "${DB_LISTEN_ADDR:-0.0.0.0}:${DB_PUBLISH_PORT:-5432}:5432"
+    deploy: !override
+      resources:
+        limits: {cpus: "${DB_CPUS:-2}", memory: "${DB_MEMORY:-2G}", pids: 1024}

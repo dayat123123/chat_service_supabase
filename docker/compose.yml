@@ -571,7 +571,9 @@ services:
         target: /etc/postgresql/pg_hba.conf
     secrets: [postgres_password]
     entrypoint: ["/bin/sh", "/opt/olt/with-secrets.sh", "docker-entrypoint.sh"]
-    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=fatal"]
+    # Memory follows the container limit: shared_buffers ~25% and effective_cache_size ~75% of DB_MEMORY.
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=fatal",
+              "-c", "shared_buffers=${DB_SHARED_BUFFERS:-512MB}", "-c", "effective_cache_size=${DB_EFFECTIVE_CACHE_SIZE:-1536MB}"]
     volumes:
       - db-data:/var/lib/postgresql/data
       # Persists the pgsodium key so it stays the same across restarts

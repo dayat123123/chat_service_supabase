@@ -45,6 +45,21 @@ bashrc_export() {
 [ "${ID:-}" = ubuntu ] || die "This script is for Ubuntu (detected: ${ID:-unknown})."
 sudo -v
 
+role_choice=${SERVER_ROLE_CHOICE:-}
+if [ -z "$role_choice" ]; then
+  role_default=1
+  case "$(env_get SERVER_ROLE)" in db) role_default=2 ;; app) role_default=3 ;; esac
+  echo
+  echo "  What does this server run?"
+  echo "    1) Everything: application and database (choose this when you have one server)"
+  echo "    2) Database only"
+  echo "    3) Application only, the database is on another server"
+  read -r -p "  Choose [$role_default]: " role_choice
+  role_choice=${role_choice:-$role_default}
+fi
+case "$role_choice" in 1) role=all ;; 2) role=db ;; 3) role=app ;; *) die "Choose 1, 2, or 3" ;; esac
+export SERVER_ROLE_CHOICE=$role_choice
+
 say "1/10 System packages, automatic security updates, clock"
 sudo apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq upgrade
@@ -92,10 +107,15 @@ say "4/10 Server firewall (ufw, extra layer)"
 ssh_port=$(sudo sshd -T 2>/dev/null | awk '/^port / && !seen {print $2; seen = 1}' || true)
 ssh_port=${ssh_port:-22}
 sudo ufw allow "$ssh_port/tcp" > /dev/null
-sudo ufw allow 80/tcp > /dev/null
-sudo ufw allow 443/tcp > /dev/null
-sudo ufw --force enable > /dev/null
-ok "ufw: $ssh_port (SSH), 80, 443"
+if [ "$role" = db ]; then
+  sudo ufw --force enable > /dev/null
+  ok "ufw: $ssh_port (SSH); Postgres 5432 is published on the office LAN IP only"
+else
+  sudo ufw allow 80/tcp > /dev/null
+  sudo ufw allow 443/tcp > /dev/null
+  sudo ufw --force enable > /dev/null
+  ok "ufw: $ssh_port (SSH), 80, 443"
+fi
 warn "Docker container ports bypass ufw; the main restriction stays in the hosting provider's firewall"
 
 say "5/10 Code from GitHub"
@@ -124,8 +144,45 @@ else
 fi
 cd "$APP_DIR"
 
+if [ "$role" != all ] && [ ! -s docker/secrets/postgres_password ]; then
+  if [ "$role" = app ]; then
+    echo
+    echo "  Both servers must use the same secrets. Copy the folder docker/secrets/ from the database server"
+    echo "  to $APP_DIR/docker/secrets/ on this server, for example:"
+    echo "    scp -r <user>@<database-server-ip>:~/chat_service_supabase/docker/secrets $APP_DIR/docker/"
+    read -r -p "  Press Enter once the folder is copied... " _
+    [ -s docker/secrets/postgres_password ] || die "docker/secrets/ is still missing. Copy it from the database server, then run this script again."
+  else
+    echo
+    echo "  Both servers must use the same secrets. If an application server already exists, copy its"
+    echo "  docker/secrets/ folder to $APP_DIR/docker/secrets/ on this server now."
+    echo "  For a brand-new setup without an application server yet, just press Enter: new secrets are created"
+    echo "  here, and you copy them to the application server later."
+    read -r -p "  Press Enter to continue... " _
+  fi
+fi
+
 say "6/10 Configuration (docker/.env)"
 make -s gen-secrets
+bash scripts/server-role.sh
+if [ "$role" = db ]; then
+  say "7-9/10 Skipped on a database server (domain, Hub, OLT keys, DNS)"
+  say "10/10 Starting the database"
+  export PROFILE=single
+  bashrc_export PROFILE single
+  make up
+  db_ip=$(env_get DB_LISTEN_ADDR)
+  cat <<EOF
+
+Done. This server runs only the database, at $db_ip:5432 (office LAN only).
+
+Next steps:
+  1. Keep docker/secrets/ identical on both servers.
+  2. Moving an existing database here: follow docs/panduan/skalabilitas.md, section "Memindahkan database ke server sendiri".
+  3. On the application server run: make server-role, choose 3, enter $db_ip, then make up.
+EOF
+  exit 0
+fi
 domain=$(ask "API domain (e.g. social-api.company.co.id)" "$(env_get PROXY_DOMAIN)")
 [[ $domain =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || die "Invalid domain: $domain"
 acme_email=$(ask "IT team email for HTTPS certificates" "$(env_get ACME_EMAIL)")

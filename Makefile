@@ -19,8 +19,20 @@ ifneq ($(and $(DUMMY_OLT),$(filter-out dev,$(PROFILE))),)
 $(error DUMMY_OLT is only allowed with the dev profile)
 endif
 
-FILES_dev     := -f docker/compose.yml -f docker/compose.dev.yml $(if $(DUMMY_OLT),-f docker/compose.dummy-olt.yml)
-FILES_single  := -f docker/compose.yml -f docker/compose.prod.yml $(if $(CS),-f docker/compose.cs.yml)
+env_value      = $(shell sed -n 's/^$(1)=//p' docker/.env 2>/dev/null | tail -n 1 | tr -d '"\r')
+SERVER_ROLE   ?= $(or $(call env_value,SERVER_ROLE),all)
+ifeq ($(filter $(SERVER_ROLE),all db app),)
+$(error SERVER_ROLE in docker/.env must be all, db, or app (run: make server-role))
+endif
+ifneq ($(and $(filter-out all,$(SERVER_ROLE)),$(filter cluster,$(PROFILE))),)
+$(error SERVER_ROLE=$(SERVER_ROLE) is not supported with the cluster profile)
+endif
+ROLE_all      :=
+ROLE_db       := -f docker/compose.role-db.yml
+ROLE_app      := -f docker/compose.role-app.yml
+
+FILES_dev     := -f docker/compose.yml -f docker/compose.dev.yml $(if $(DUMMY_OLT),-f docker/compose.dummy-olt.yml) $(ROLE_$(SERVER_ROLE))
+FILES_single  := -f docker/compose.yml -f docker/compose.prod.yml $(if $(CS),-f docker/compose.cs.yml) $(ROLE_$(SERVER_ROLE))
 FILES_cluster := -f docker/compose.yml -f docker/compose.prod.yml
 CS_dev        := --profile cs
 CS_single     := $(if $(CS),--profile cs)
@@ -79,7 +91,7 @@ SECRET_NAMES  := postgres_password jwt_secret anon_key service_role_key dashboar
         anon-key admin-up admin-down dummy-token smoke-dummy test-dummy-olt test-nasabah-gateway test-notifier test-janitor test-flutter-it-dummy e2e-windows-dummy \
         test-media test-sentinel test-healer test-backup test-integration test-research test-link-preview test-share-link test-image-signals test-classifier check-go-comments secrets-scan backup-snapshots restore-pitr \
         smoke-cs cs-race cs-demo cs-staff cs-bootstrap-admin cs-mfa-reset cs-console-react test-cs-console e2e-cs-console \
-        testkit test-security test-zap scan-deps load-test load-integration chaos-test loadtest-cleanup prune-images
+        testkit test-security test-zap scan-deps load-test load-integration chaos-test loadtest-cleanup prune-images server-role
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -89,7 +101,8 @@ check-config:
 	@for s in $(SECRET_NAMES); do test -s $(SECRETS)/$$s || { echo "Secret $$s is missing. Run: make gen-secrets"; exit 1; }; done
 	@test -f $(SECRETS)/csadmin_signing_key || : > $(SECRETS)/csadmin_signing_key
 	@! grep -q '=CHANGE_ME' $(ENV) || { echo "docker/.env still contains CHANGE_ME:"; grep '=CHANGE_ME' $(ENV); exit 1; }
-	@if [ "$(PROFILE)" != dev ]; then for k in PROXY_DOMAIN ACME_EMAIL; do \
+	@[ "$(SERVER_ROLE)" != app ] || [ -n "$(call env_value,DB_SERVER)" ] || { echo "SERVER_ROLE=app needs DB_SERVER in docker/.env. Run: make server-role"; exit 1; }
+	@if [ "$(PROFILE)" != dev ] && [ "$(SERVER_ROLE)" != db ]; then for k in PROXY_DOMAIN ACME_EMAIL; do \
 	  grep -qE "^$$k=.+" $(ENV) || { echo "Profile $(PROFILE): $$k is required in docker/.env"; exit 1; }; done; \
 	  for k in AUTH_BRIDGE_RATE_LIMIT_PER_MINUTE EDGE_WS_PER_IP; do \
 	    v=$$(sed -n "s/^$$k=\([0-9]*\).*/\1/p" $(ENV) | tail -1); \
@@ -103,6 +116,10 @@ check-hub:
 up: check-config ## Build and start the stack (PROFILE=dev|single|cluster), wait until healthy
 ifeq ($(PROFILE),cluster)
 	set -a; . ./$(ENV); set +a; docker stack deploy --detach=false -c docker/compose.yml -c docker/stack.cluster.yml $(STACK)
+else ifeq ($(SERVER_ROLE),db)
+	$(COMPOSE) up -d --wait --wait-timeout 900 --remove-orphans db
+	@$(COMPOSE) ps
+	@echo "Database server: Postgres on port $(or $(call env_value,DB_PUBLISH_PORT),5432) for the application server (role db)"
 else
 ifneq ($(HUB_SKIP),)
 ifeq ($(PROFILE),dev)
@@ -118,6 +135,9 @@ endif
 	@$(COMPOSE) ps
 	@echo "API: $$(grep '^SUPABASE_PUBLIC_URL=' $(ENV) | cut -d= -f2)  (profile $(PROFILE))"
 endif
+
+server-role: ## Choose what this server runs: everything, only the database, or the application with the database elsewhere
+	@bash scripts/server-role.sh
 
 prune-images: ## Remove old versions of this stack's images and build cache older than 7 days (up runs it; NO_PRUNE=1 skips, DRY_RUN=1 lists)
 	@bash scripts/prune-images.sh
@@ -178,7 +198,8 @@ backup-snapshots: check-config ## List backup snapshots (restic) + PITR time ran
 RESTIC_LOCAL = $(if $(filter s3:% sftp:% rest:% swift:% b2:% azure:% gs:% rclone:%,$(RESTIC_REPOSITORY)),,$(RESTIC_REPOSITORY))
 
 restore-pitr: check-config ## PITR: make restore-pitr AT=<RFC3339|latest> CONFIRM=yes (env RESTIC_*, AWS_* for S3; docs/backup)
-	@test "$(CONFIRM)" = yes || { echo "The database contents will be replaced by the restore. Re-run with CONFIRM=yes"; exit 1; }
+	@[ "$(SERVER_ROLE)" != app ] || { echo "The database runs on $(call env_value,DB_SERVER). Run restore-pitr on that server (docs/panduan/skalabilitas.md)."; exit 1; }
+	@test "$(CONFIRM)" = yes ||{ echo "The database contents will be replaced by the restore. Re-run with CONFIRM=yes"; exit 1; }
 	@test -n "$(AT)" || { echo "Specify AT=2026-11-03T10:15:00+07:00 or AT=latest"; exit 1; }
 	@test -n "$$RESTIC_REPOSITORY" || { echo "Set RESTIC_REPOSITORY (s3:https://host/bucket/prefix or a local folder, e.g. backups/restic), RESTIC_PASSWORD (or RESTIC_PASSWORD_FILE); for S3 also AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY"; exit 1; }
 	@test -z "$(RESTIC_LOCAL)" || test -f "$(RESTIC_LOCAL)/config" || { echo "$(RESTIC_LOCAL) is not a restic repository (config file missing)"; exit 1; }

@@ -31,6 +31,8 @@ const END_SPREAD = Number(__ENV.END_SPREAD || 10);
 const TYPING = __ENV.TYPING === '1';
 const LIST_VUS = Number(__ENV.LIST_VUS || 0);
 const LIST_POLL = Number(__ENV.LIST_POLL || 15);
+const APP_EXTRAS = __ENV.APP_EXTRAS !== '0';
+let feedFilter = null;
 
 const delivery = new Trend('rt_delivery_ms', true);
 const joinTime = new Trend('rt_join_ms', true);
@@ -65,7 +67,8 @@ const listPollFailed = new Counter('list_poll_failed');
 
 const timed = ['bridge_exchange', 'get_feed', 'get_feed_stock', 'get_trending', 'join_stock_room', 'get_messages', 'send_message',
   'create_post', 'get_notifications', 'get_notification_unread_count', 'get_client_config', 'mark_room_read', 'stock_watchers',
-  'get_message_ids', 'get_messages_by_ids', 'get_messages_gap', 'get_messages_reload', 'send_typing', 'get_room_previews'];
+  'get_message_ids', 'get_messages_by_ids', 'get_messages_gap', 'get_messages_reload', 'send_typing', 'get_room_previews',
+  'get_feed_filters', 'get_feed_filter', 'idea_config', 'price_alert_config', 'get_watchlist_auto_watch'];
 const thresholds = { rt_delivery_ms: ['p(95)<3000'], http_req_failed: ['rate<0.01'] };
 timed.forEach((n) => { thresholds[`http_req_duration{name:${n}}`] = ['p(95)<2000']; });
 
@@ -115,6 +118,14 @@ export default async function () {
   await api.rpc('get_feed', { p_scope: 'global', p_limit: 20 });
   await api.rpc('get_trending', { p_window: '24h' });
   await api.rpc('get_notification_unread_count', {});
+  if (APP_EXTRAS) {
+    const filters = json(await api.rpc('get_feed_filters', {}), []);
+    feedFilter = Array.isArray(filters) && filters.length > 1 ? filters[1].key : null;
+    if (feedFilter) await api.rpc('get_feed', { p_scope: 'global', p_filter: feedFilter, p_limit: 20 }, { name: 'get_feed_filter' });
+    await api.rpc('idea_config', {}, { optional: true });
+    await api.rpc('price_alert_config', {}, { optional: true });
+    await api.rpc('get_watchlist_auto_watch', {}, { optional: true });
+  }
   const joined = await api.rpc('join_stock_room', { p_stock_code: ROOM_CODE });
   const roomId = json(joined);
   if (joined.status !== 200 || typeof roomId !== 'string') {
@@ -351,6 +362,7 @@ export default async function () {
     if (now >= nextFeed) {
       nextFeed = now + jitter(FEED_EVERY);
       await api.rpc('get_feed', { p_scope: 'stock', p_stock_code: ROOM_CODE, p_limit: 20 }, { name: 'get_feed_stock' });
+      if (feedFilter) await api.rpc('get_feed', { p_scope: 'global', p_filter: feedFilter, p_limit: 20 }, { name: 'get_feed_filter' });
       await api.rpc('get_notification_unread_count', {});
       if (!notificationsRead) {
         notificationsRead = true;
