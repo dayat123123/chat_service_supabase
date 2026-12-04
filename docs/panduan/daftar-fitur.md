@@ -68,6 +68,7 @@ Gambar diambil dari aplikasi Rendezvous OLT (Windows) dan Rendezvous Hub di serv
 | **Notifikasi** | Kotak notifikasi dengan badge, push komunitas, push transaksi OLT, ringkasan watchlist harian, preferensi per jenis, dan jam tenang |
 | **Alert harga** | Nasabah memasang alert di halaman saham: harga naik ke atau turun ke angka tertentu, naik/turun N% hari ini, atau bergerak N% dari harga acuan pribadi (misalnya harga beli). Notifikasi datang ±30 detik setelah harga menyentuhnya, dengan daftar **Alert saya** (aktif dan riwayat) |
 | **Banner & Popup promo** | Banner strip di atas feed dan popup promo di tengah layar, dengan frekuensi sekali, harian, atau setiap buka aplikasi |
+| **Pemberitahuan libur bursa** | Di hari bursa terakhir sebelum libur, nasabah menerima notifikasi (Indonesia/Inggris) berisi tanggal libur dan kapan bursa buka lagi, dan strip banner tampil sampai bursa buka. Otomatis dari daftar libur di Hub |
 
 ![Notifikasi](gambar/fitur/app-notifikasi.jpg)
 *Panel Notifikasi: balasan, like, pesan baru, postingan dari yang diikuti, dan pengikut baru.*
