@@ -6,6 +6,15 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 4 Desember 2026
 
+### Pemberitahuan libur bursa ke nasabah (migrasi `0233`, Hub)
+
+- **Baru:** di hari bursa terakhir sebelum libur, pada pukul 16.30 WIB (bisa diatur), nasabah otomatis menerima notifikasi push, misalnya "Bursa libur Kamis, 24 Desember 2026 – Jumat, 25 Desember 2026. Cuti Bersama Natal, Natal. Perdagangan dibuka kembali Senin, 28 Desember 2026." Strip banner dengan isi yang sama tampil di aplikasi sampai bursa buka lagi.
+- Sumbernya daftar **Hari libur** dan **Sesi perdagangan bursa** di **Pengaturan → Jam layanan, bursa & libur**. Libur yang bersambung dengan akhir pekan atau cuti bersama digabung menjadi satu pemberitahuan, dan setiap penutupan hanya dikirim sekali.
+- Pengaturannya ada di kartu baru **Pemberitahuan libur bursa ke nasabah** (Super Admin): saklar, jam kirim, serta judul dan isi bahasa Indonesia dan Inggris. Kartu ini juga menampilkan pratinjau libur berikutnya dan riwayat pengiriman. **Bawaannya menyala.** Matikan dulu bila tidak ingin mengirim ke nasabah, misalnya di server uji.
+- Notifikasi mengikuti preferensi **Pengumuman** dan jam tenang nasabah. Banner otomatis tampil di **Banner & Popup** dan bisa dihapus dari sana.
+- Kolom jam di Hub sekarang bisa diketik tanpa titik dua: `0930` langsung menjadi `09:30`, dan `930` menjadi `09:30` saat pindah kolom.
+- **Cara pasang:** langkah update biasa. Periksa daftar libur tahun ini dan tahun depan sebelum update, karena pemberitahuan berikutnya langsung dijadwalkan dari daftar itu.
+
 ### Sesi perdagangan bursa (migrasi `0231`, Hub)
 
 - **Latar belakang:** Kesehatan sistem dan tab **Komunitas → Alert harga** memberi peringatan "Harga intraday berhenti masuk" saat istirahat siang. Pemeriksaan data dari OLT menganggap bursa buka tanpa putus dari 09.00 sampai 16.00.
