@@ -150,7 +150,7 @@ Error untuk seluruh request (body `{"error": "...", "message": "..."}`):
 
   | Kunci | Kapan | Yang dicek |
   |---|---|---|
-  | `trade_ingest:no_sync` | Fitur aktif, ada trader aktif, jam bursa, dan OLT tidak memanggil `GET /orders/accounts` lebih dari 10 menit (`health.trade_ingest_sync_minutes`) | Pengirim OLT berhenti atau key dicabut |
+  | `trade_ingest:no_sync` | Fitur aktif, ada trader aktif, di dalam sesi perdagangan, dan OLT tidak memanggil `GET /orders/accounts` lebih dari 10 menit (`health.trade_ingest_sync_minutes`, dihitung paling awal dari jam mulai sesi) | Pengirim OLT berhenti atau key dicabut |
   | `trade_ingest:invalid` | Fitur aktif, lebih dari 50 event tidak valid hari ini dan di atas 1% total | Format event dari OLT berubah |
   | `trade_ingest:unfiltered` | Fitur aktif, lebih dari 1.000 event hari ini dibuang karena bukan trader, dan lebih dari separuh total | OLT tidak menyaring dengan daftar trader |
 

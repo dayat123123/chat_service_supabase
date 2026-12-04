@@ -9,6 +9,7 @@ Kumpulan panduan untuk menjalankan server sosial (OLT Social) dan Rendezvous Hub
 | Memahami sistem secara utuh: node, teknologi, server | [pengetahuan-sistem.md](pengetahuan-sistem.md) |
 | Melihat semua fitur yang tersedia | [daftar-fitur.md](daftar-fitur.md) |
 | Menyiapkan server baru | [spesifikasi-server.md](spesifikasi-server.md), lalu [instalasi-server.md](instalasi-server.md) |
+| Menjalankan di satu mesin, atau memisah database ke server sendiri | [pola-server.md](pola-server.md) |
 | Memastikan semua siap sebelum dibuka ke nasabah | [checklist-go-live.md](checklist-go-live.md) |
 | Menjalankan server sehari-hari | [operasional.md](operasional.md) |
 | Memasang versi baru atau kembali ke versi lama | [pembaruan-sistem.md](pembaruan-sistem.md) dan [catatan-rilis.md](catatan-rilis.md) |
@@ -23,6 +24,7 @@ Kumpulan panduan untuk menjalankan server sosial (OLT Social) dan Rendezvous Hub
 | [pengetahuan-sistem.md](pengetahuan-sistem.md) ([PDF](pengetahuan-sistem.pdf)) | Developer baru, tim IT, manajemen teknis | Gambaran sistem: empat bagian dan repo-nya, teknologi dan versinya, fungsi setiap node, database, alur penting, jaringan dan keamanan, profil dan ukuran server |
 | [daftar-fitur.md](daftar-fitur.md) ([PDF](Daftar%20fitur%20Rendezvous%20Community.pdf)) | Manajemen, tim OLT, tim aplikasi | Semua fitur aplikasi nasabah, Rendezvous Hub, layanan server, dan integrasi ke aplikasi OLT |
 | [spesifikasi-server.md](spesifikasi-server.md) ([PDF](spesifikasi-server.pdf)) | Vendor IT | Kebutuhan CPU, RAM, disk, sistem operasi, dan jaringan |
+| [pola-server.md](pola-server.md) ([PDF](pola-server.pdf)) | Vendor IT, tim IT | Satu mesin atau database di server sendiri: pemasangan, urutan menyalakan dan update, backup, pengecekan |
 | [instalasi-server.md](instalasi-server.md) ([PDF](instalasi-server.pdf)) | Vendor IT, tim IT | Pemasangan server baru sampai bisa diakses publik, dengan skrip `scripts/server-install.sh` |
 | [checklist-go-live.md](checklist-go-live.md) ([PDF](checklist-go-live.pdf)) | Semua pihak | Checklist rapat go-live: vendor IT, tim OLT, tim aplikasi, Kepatuhan |
 | [operasional.md](operasional.md) | Tim IT | Gambaran sistem, di mana mengatur apa, perintah, pemantauan, rutinitas |

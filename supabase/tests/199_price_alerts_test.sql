@@ -161,7 +161,8 @@ reset role;
 
 update private.market_quote_state set last_batch_at = now() - interval '1 hour';
 select is((select count(*)::int from private.health_checks_market_quotes()),
-  case when cs.is_market_hours(now()) then 1 else 0 end, 'Kesehatan sistem memberi tahu data intraday berhenti di jam bursa');
+  case when cs.market_feed_overdue(now() - interval '1 hour', (private.price_alerts_config() ->> 'stale_minutes')::integer, now())
+       then 1 else 0 end, 'Kesehatan sistem memberi tahu data intraday berhenti di sesi perdagangan');
 
 select tests.authenticate_agent(:'maya');
 select is((cs_api.price_alerts_overview() -> 'counts' ->> 'triggered_today')::int, 3, 'Moderator melihat alert yang terpicu hari ini');

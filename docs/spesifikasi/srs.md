@@ -3106,7 +3106,7 @@ Alasan tutup disimpan di `cs.tickets.close_reason` (`rated`, `reopen_window_pass
 | Proses dan aturan | 1) `service.hours`: objek hari ISO 1–7 (1 = Senin), tiap hari `null` (tutup) atau `[buka, tutup]` format `HH:MM` (tutup boleh `24:00`), buka sebelum tutup (0056); bawaan Senin–Jumat 08:00–22:00, Sabtu–Minggu 09:00–18:00 WIB (0027). <br>2) Hari libur: tanggal, nama 2–120 karakter, jenis `national`, `collective_leave`, atau `exchange` (0035). <br>3) Libur nasional dan cuti bersama menutup layanan CS; libur bursa hanya menutup pasar. <br>4) Audit `setting.update`, `holiday.save`, `holiday.delete`. |
 | Keluaran | Jam layanan dan kalender libur. |
 | Kode error | `400 invalid_setting`; `400 invalid_day`; `400 invalid_name`; `400 invalid_kind`; `404 holiday_not_found` |
-| Antarmuka | RPC `cs_api.admin_set_setting('service.hours', …)`, `cs_api.admin_holidays`, `cs_api.admin_save_holiday`, `cs_api.admin_delete_holiday`; Hub: Pengaturan → Jam layanan & libur |
+| Antarmuka | RPC `cs_api.admin_set_setting('service.hours', …)`, `cs_api.admin_holidays`, `cs_api.admin_save_holiday`, `cs_api.admin_delete_holiday`, `cs_api.admin_set_setting('market.sessions', …)`; Hub: Pengaturan → Jam layanan, bursa & libur |
 | Lacak | BR-CS |
 
 #### FR-CS-66 Pesan otomatis
@@ -7321,7 +7321,7 @@ Diurutkan per kelompok. "Migrasi" = migrasi yang membuat kunci, diikuti migrasi 
 | `health.rest_pool_waiting_warn` | `1` | Request yang menunggu koneksi saat pool PostgREST kosong (available 0, sampel terakhir) yang memicu peringatan | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0104 |
 | `health.room_preview_lag_critical_seconds` | `300` | Umur antrean pratinjau room (chat-room-preview, detik) yang memicu alert kritis | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0104 |
 | `health.room_preview_lag_warn_seconds` | `60` | Umur antrean pratinjau room (chat-room-preview, detik) yang memicu peringatan | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0104 |
-| `health.trade_ingest_sync_minutes` | `10` | OLT dianggap berhenti menyinkronkan daftar trader Berbagi Trade bila tidak memanggil `GET /integration/v1/orders/accounts` selama sekian menit di jam bursa (alert `trade_ingest:no_sync`) | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0221 |
+| `health.trade_ingest_sync_minutes` | `10` | OLT dianggap berhenti menyinkronkan daftar trader Berbagi Trade bila tidak memanggil `GET /integration/v1/orders/accounts` selama sekian menit di dalam sesi perdagangan `market.sessions` (alert `trade_ingest:no_sync`) | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0221 |
 | `banners.events_retention_days` | `180` (default di kode, tidak di-seed) | Masa simpan event banner/popup (hari) | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0119, 0183 |
 
 Catatan:
@@ -7356,6 +7356,7 @@ Tidak termasuk 18 kunci `trade_share.*` milik Berbagi Trade (`0160`–`0163`; ba
 | `guest.topic` | `"account"` | Topik chat CS untuk pengaduan tamu | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0140 |
 | `help.allowed_hosts` | `["help.olt.co.id"]` | Host yang boleh dipakai untuk tautan bantuan dari agen | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0027 |
 | `market.hours` | `{"opens": "09:00", "closes": "16:00"}` | Jam bursa (WIB) di hari kerja, untuk prioritas masalah transaksi | Migrasi/SQL operasional saja (tidak ada RPC Hub) | 0027 |
+| `market.sessions` | `{"1": [["09:00", "12:00"], ["13:30", "15:50"]], …, "5": [["09:00", "11:30"], ["14:00", "15:50"]], "6": [], "7": []}` | Sesi perdagangan bursa (WIB) per hari ISO, maks. 3 sesi, berurutan tanpa bertumpuk. Libur di `cs.holidays` tanpa sesi. Dipakai alert `market_quotes:stale` dan `trade_ingest:no_sync` (tidak ada alert saat istirahat, di luar sesi, dan selama batas menit pertama setiap sesi) serta status bursa di Komunitas → Alert harga | Hub Pengaturan → Jam layanan, bursa & libur | 0231 |
 | `messages.agent_away` | teks `{"id": …, "en": …}` | Pesan saat CS pemilik tiket berstatus offline | Hub Pengaturan → Pesan otomatis (ID/EN, hanya variabel yang ada) | 0032 |
 | `messages.complaint` | teks `{"id": …, "en": …}` | Pesan saat sesi ditandai pengaduan | Hub Pengaturan → Pesan otomatis (ID/EN, hanya variabel yang ada) | 0027 |
 | `messages.complaint_extended` | teks `{"id": …, "en": …}` | Pesan saat tenggat pengaduan diperpanjang | Hub Pengaturan → Pesan otomatis (ID/EN, hanya variabel yang ada) | 0042 |

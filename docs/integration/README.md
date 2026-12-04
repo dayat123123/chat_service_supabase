@@ -350,7 +350,7 @@ Untuk sistem yang memiliki data riset, saat ini file XBRL laporan keuangan dari 
 Untuk backend OLT, keduanya dengan izin **Kirim harga harian** (`market_data`), maks. 1.000 baris per request. **Panduan lengkap: [harga-pasar.md](harga-pasar.md).**
 
 - `/market/daily-prices`: harga penutupan harian (OHLC) semua saham, dikirim setiap hari bursa setelah penutupan. Dipakai untuk menilai **Jejak ide**.
-- `/market/quotes` (sejak `0223`): cuplikan harga intraday setiap 30 detik selama jam bursa, hanya saham yang berubah, plus batch kosong sebagai tanda pengirim hidup. Dipakai untuk **alert harga** nasabah.
+- `/market/quotes` (sejak `0223`): cuplikan harga intraday setiap 30 detik selama sesi perdagangan (boleh berhenti saat istirahat siang), hanya saham yang berubah, plus batch kosong sebagai tanda pengirim hidup. Dipakai untuk **alert harga** nasabah.
 
 ## 4d. Berbagi Trade: `GET /integration/v1/orders/accounts` dan `POST /integration/v1/orders/events`
 

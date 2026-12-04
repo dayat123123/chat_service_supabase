@@ -23,7 +23,7 @@ Server memeriksa ulang setiap event (trader aktif, board, saham dikecualikan, se
 4. **Hub → Pengaturan → Akun CS:** beri izin `trade_share.review` (meninjau pengajuan, menangguhkan, mencabut, meninjau penanda) dan/atau `trade_share.manage` (pengaturan, tombol darurat, daftar dikecualikan, ekspor) ke staf Kepatuhan. Super Admin selalu punya keduanya.
 5. **Hub → Dokumen hukum:** terbitkan **S&K Berbagi Trade** dan **Pernyataan Risiko Berbagi Trade** setelah disetujui Kepatuhan sekuritas. Draf teks Indonesia dan Inggris ada di [draf-dokumen-hukum.md](draf-dokumen-hukum.md). Tanpa kedua dokumen ini, pengajuan trader dan langganan tidak bisa dilakukan.
 6. **Pilot:** biarkan `trade_share.pilot_only` menyala, undang beberapa nasabah dari tab **Daftar**, lalu nyalakan `trade_share.enabled` dari tab **Pengaturan**. Sejak saat itu daftar trader yang ditarik OLT berisi rekening trader aktif; selama fitur mati daftarnya kosong (`enabled: false`) dan OLT tidak mengirim apa pun.
-7. **Cek di tab Pemantauan**, kartu **Data dari OLT**: jumlah rekening trader yang disinkronkan, waktu sinkron terakhir, batch terakhir, dan hitungan event hari ini. Di jam bursa, sinkron terakhir seharusnya tidak lebih dari beberapa menit.
+7. **Cek di tab Pemantauan**, kartu **Data dari OLT**: jumlah rekening trader yang disinkronkan, waktu sinkron terakhir, batch terakhir, dan hitungan event hari ini. Di dalam sesi perdagangan, sinkron terakhir seharusnya tidak lebih dari beberapa menit.
 
 ## 2. Arti alert
 
@@ -31,7 +31,7 @@ Alert dikirim sentinel dan tampil di **Kesehatan sistem** serta di kartu Data da
 
 | Alert | Kapan | Langkah |
 |---|---|---|
-| `trade_ingest:no_sync` (peringatan) | Fitur menyala, ada trader aktif, jam bursa, dan OLT tidak memanggil `GET /orders/accounts` lebih dari `health.trade_ingest_sync_minutes` (bawaan 10 menit) | Tanyakan ke tim OLT apakah pengirim berjalan. Pastikan API key belum dicabut, IP OLT masih sama dengan yang didaftarkan, dan layanan `integration` sehat di Kesehatan sistem |
+| `trade_ingest:no_sync` (peringatan) | Fitur menyala, ada trader aktif, di dalam sesi perdagangan (bukan saat istirahat siang), dan OLT tidak memanggil `GET /orders/accounts` lebih dari `health.trade_ingest_sync_minutes` (bawaan 10 menit) | Tanyakan ke tim OLT apakah pengirim berjalan. Pastikan API key belum dicabut, IP OLT masih sama dengan yang didaftarkan, dan layanan `integration` sehat di Kesehatan sistem |
 | `trade_ingest:invalid` (peringatan) | Fitur aktif, lebih dari 50 event tidak valid hari ini dan di atas 1% dari total | Format event dari OLT kemungkinan berubah. Minta tim OLT memeriksa `errors` di respons `POST /orders/events` (kode per event ada di aktivitas-order.md bagian 4) |
 | `trade_ingest:unfiltered` (peringatan) | Fitur aktif, lebih dari 1.000 event hari ini dibuang karena rekeningnya bukan trader, dan lebih dari separuh total | OLT tidak menyaring dengan daftar trader. Data itu tidak disimpan, tetapi membebani server. Minta OLT menyaring sesuai aktivitas-order.md bagian 2 |
 

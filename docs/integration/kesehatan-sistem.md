@@ -100,7 +100,7 @@ Awalan `key` yang dipakai sekarang:
 | `alerts:delivery`, `alerts:secret` | Alert gagal terkirim atau kunci kanal alert tidak terbaca |
 | `healer:<…>` | Restart otomatis bermasalah atau berhenti melapor |
 | `trade_ingest:<…>` | Kiriman aktivitas order Berbagi Trade dari OLT bermasalah |
-| `market_quotes:stale` | Harga intraday untuk alert harga berhenti masuk di jam bursa |
+| `market_quotes:stale` | Harga intraday untuk alert harga berhenti masuk di dalam sesi perdagangan (tidak muncul saat istirahat siang) |
 | `metrics:<…>` | Metrik layanan melewati ambang |
 
 Daftar ini bisa bertambah. Tampilkan `title` apa adanya untuk awalan yang belum Anda kenal.

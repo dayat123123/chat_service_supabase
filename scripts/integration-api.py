@@ -175,7 +175,8 @@ QUOTES_PATH = {
         'operationId': 'marketQuotes',
         'summary': 'Kirim cuplikan harga intraday untuk alert harga',
         'description': (
-            'Dikirim setiap 30 detik selama jam bursa, hanya saham yang berubah sejak kiriman sebelumnya. Kiriman '
+            'Dikirim setiap 30 detik selama sesi perdagangan (boleh berhenti saat istirahat siang), hanya saham yang '
+            'berubah sejak kiriman sebelumnya. Kiriman '
             'pertama setelah pembukaan berisi semua saham. Tetap kirim batch kosong (`quotes: []`) bila tidak ada yang '
             'berubah supaya server tahu pengirim masih hidup. `high` dan `low` adalah tertinggi/terendah hari itu, '
             'sehingga harga yang sempat tersentuh di antara dua kiriman tetap terdeteksi. Kiriman dengan `as_of` yang '
@@ -289,7 +290,7 @@ ORDER_ACCOUNTS_PATH = {
             'Panggil di latar sekitar sekali per menit dan simpan hasilnya di memori. Kirim `If-None-Match` berisi '
             '`ETag` dari jawaban sebelumnya; bila daftar belum berubah, server menjawab `304` tanpa body. Bila '
             'panggilan gagal, tetap pakai daftar terakhir. Panggilan ini juga menjadi tanda bahwa pengirim OLT masih '
-            'aktif (alert `trade_ingest:no_sync` di jam bursa bila berhenti lebih dari 10 menit).'),
+            'aktif (alert `trade_ingest:no_sync` di sesi perdagangan bila berhenti lebih dari 10 menit).'),
         'security': [{'integrationKey': []}],
         'parameters': [{'name': 'If-None-Match', 'in': 'header', 'required': False,
                         'description': 'ETag dari jawaban sebelumnya, mis. `"42"`',
