@@ -6,8 +6,8 @@ select tests.create_agent('Rina Bursa', '{cs_agent}') as rina \gset
 
 delete from cs.holidays where day between '2026-12-03' and '2026-12-07';
 
-select is(cs.setting('market.sessions') -> '5', '[["09:00", "11:30"], ["14:00", "15:50"]]'::jsonb,
-  'Jumat bawaan: sesi I 09.00–11.30, sesi II 14.00–15.50');
+select is(cs.setting('market.sessions') -> '5', '[["08:45", "11:30"], ["14:00", "16:00"]]'::jsonb,
+  'Jumat bawaan: sesi I 08.45–11.30, sesi II 14.00–16.00');
 select is(cs.setting('market.sessions') -> '6', '[]'::jsonb, 'Sabtu bawaan tanpa sesi');
 select is((select count(*)::int from cs.market_sessions('2026-12-04')), 2, 'Jumat punya dua sesi');
 
@@ -16,7 +16,8 @@ select ok(not cs.is_trading_session('2026-12-04 12:00+07'), 'Jumat 12.00 istirah
 select ok(cs.is_trading_session('2026-12-04 14:30+07'), 'Jumat 14.30 di dalam sesi II');
 select ok(not cs.is_trading_session('2026-12-03 12:30+07') and cs.is_trading_session('2026-12-03 13:30+07'),
   'Kamis istirahat 12.00–13.30');
-select ok(not cs.is_trading_session('2026-12-04 15:55+07'), 'Pre-closing tidak termasuk sesi');
+select ok(cs.is_trading_session('2026-12-04 15:55+07') and not cs.is_trading_session('2026-12-04 16:00+07'),
+  'Sesi II bawaan berakhir pukul 16.00');
 select ok(not cs.is_trading_session('2026-12-05 10:00+07'), 'Sabtu tidak ada sesi');
 select ok(cs.is_market_hours('2026-12-04 12:00+07'), 'Jam bursa untuk prioritas tiket tetap 09.00–16.00');
 

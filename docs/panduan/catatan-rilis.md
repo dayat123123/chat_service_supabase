@@ -10,8 +10,8 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 - **Latar belakang:** Kesehatan sistem dan tab **Komunitas → Alert harga** memberi peringatan "Harga intraday berhenti masuk" saat istirahat siang. Pemeriksaan data dari OLT menganggap bursa buka tanpa putus dari 09.00 sampai 16.00.
 - **Sekarang:** ada pengaturan baru **Pengaturan → Jam layanan, bursa & libur → Sesi perdagangan bursa (WIB)**, khusus Super Admin. Sesi diatur per hari, paling banyak 3 sesi per hari. Bawaannya:
-  - Senin–Kamis: 09.00–12.00 dan 13.30–15.50;
-  - Jumat: 09.00–11.30 dan 14.00–15.50;
+  - Senin–Kamis: 09.00–12.00 dan 13.30–16.00;
+  - Jumat: 08.45–11.30 dan 14.00–16.00;
   - Sabtu dan Minggu: tanpa sesi.
 
   Hari libur di daftar libur yang sama tidak punya sesi. Cocokkan jadwal ini dengan jadwal BEI yang berlaku setelah update.
@@ -19,6 +19,7 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
   - alert `market_quotes:stale` (harga intraday) dan `trade_ingest:no_sync` (sinkron trader Berbagi Trade) hanya muncul di dalam sesi;
   - hitungan menitnya dimulai dari kiriman terakhir atau dari jam mulai sesi, mana yang lebih akhir, jadi alert tidak langsung muncul begitu sesi II dibuka;
   - tab **Alert harga** menulis "Bursa sedang istirahat. Sesi berikutnya mulai 14.00 WIB" atau "Bursa sedang tutup. Buka lagi …" sebagai ganti peringatan.
+- **Nilai bawaan baru (migrasi `0232`):** jam layanan CS Sabtu dan Minggu sekarang tutup (Senin–Jumat tetap 08.00–22.00), dan sesi perdagangan memakai jadwal di atas. Server yang pengaturannya masih sama persis dengan bawaan lama ikut diperbarui. Pengaturan yang sudah diubah dari Hub tidak disentuh, jadi periksa lagi kartu **Jam layanan (WIB)** bila CS memang buka di akhir pekan.
 - **Tidak berubah:** prioritas tiket "masalah transaksi" tetap memakai jam bursa 09.00–16.00 (`market.hours`), termasuk saat istirahat.
 - **Untuk tim OLT:** pengirim harga intraday boleh berhenti saat istirahat siang ([harga-pasar.md](../integration/harga-pasar.md) bagian 5).
 - **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`, atau `.\make.ps1 up` di Windows). Tidak ada restart database.
