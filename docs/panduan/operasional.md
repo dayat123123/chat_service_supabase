@@ -89,7 +89,8 @@ Aturan:
 | `EDGE_WS_PER_IP`, `EDGE_RATE_AVERAGE`, `EDGE_RATE_BURST` | Batas WebSocket dan request per IP | 1.500, 600, 1.200 |
 | `AUTH_BRIDGE_RATE_LIMIT_PER_MINUTE` | Login (tukar token) per IP per menit | 1.500 |
 | `REALTIME_MAX_EVENTS_PER_SECOND` | Batas event chat live seluruh server | 20.000 |
-| `DB_MEMORY` | Batas memori Postgres | 2G |
+| `DB_CPUS` | Batas core CPU Postgres. Diisi `make server-role` (setengah core server) | 2 |
+| `DB_MEMORY` | Batas memori Postgres. Diisi `make server-role` (35% RAM server) | 2G |
 | `DB_SHARED_BUFFERS`, `DB_EFFECTIVE_CACHE_SIZE` | Cache Postgres, ±25% dan ±75% dari `DB_MEMORY`. Mengubahnya me-restart database sekali | 512MB, 1536MB |
 | `SERVER_ROLE`, `DB_SERVER` | Peran server (`all`, `db`, `app`) dan IP server database. Diatur `make server-role`, jangan diubah manual ([skalabilitas.md](skalabilitas.md#database-di-server-sendiri)) | `all` |
 | `BACKUP_LOCAL_REPO_DIR` | Folder backup bila tujuan "Folder lokal" (produksi: disk terpisah) | `../backups/restic` |

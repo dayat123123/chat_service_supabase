@@ -594,7 +594,7 @@ services:
       retries: 10
     deploy:
       resources:
-        limits: {cpus: "2", memory: "${DB_MEMORY:-2G}", pids: 512}
+        limits: {cpus: "${DB_CPUS:-2}", memory: "${DB_MEMORY:-2G}", pids: 512}
 
   pgbouncer:
     <<: *base
