@@ -3106,7 +3106,7 @@ Alasan tutup disimpan di `cs.tickets.close_reason` (`rated`, `reopen_window_pass
 | Proses dan aturan | 1) `service.hours`: objek hari ISO 1–7 (1 = Senin), tiap hari `null` (tutup) atau `[buka, tutup]` format `HH:MM` (tutup boleh `24:00`), buka sebelum tutup (0056); bawaan Senin–Jumat 08:00–22:00, Sabtu–Minggu tutup (0232; sebelumnya 09:00–18:00 dari 0027). <br>2) Hari libur: tanggal, nama 2–120 karakter, jenis `national`, `collective_leave`, atau `exchange` (0035). <br>3) Libur nasional dan cuti bersama menutup layanan CS; libur bursa hanya menutup pasar. <br>4) Audit `setting.update`, `holiday.save`, `holiday.delete`. |
 | Keluaran | Jam layanan dan kalender libur. |
 | Kode error | `400 invalid_setting`; `400 invalid_day`; `400 invalid_name`; `400 invalid_kind`; `404 holiday_not_found` |
-| Antarmuka | RPC `cs_api.admin_set_setting('service.hours', …)`, `cs_api.admin_holidays`, `cs_api.admin_save_holiday`, `cs_api.admin_delete_holiday`, `cs_api.admin_set_setting('market.sessions', …)`; Hub: Pengaturan → Jam layanan, bursa & libur |
+| Antarmuka | RPC `cs_api.admin_set_setting('service.hours', …)`, `cs_api.admin_holidays`, `cs_api.admin_save_holiday`, `cs_api.admin_delete_holiday`, `cs_api.admin_set_setting('market.sessions', …)`, `cs_api.admin_import_holidays(p_rows)` (0235: maks. 500 baris `{day, name, kind}`, sekaligus, tanggal yang ada diperbarui, audit `holiday.import`); Hub: Pengaturan → Jam layanan, bursa & libur |
 | Lacak | BR-CS |
 
 #### FR-CS-66 Pesan otomatis

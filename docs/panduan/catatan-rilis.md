@@ -6,6 +6,13 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 4 Desember 2026
 
+### Impor dan ekspor hari libur (migrasi `0235`, Hub)
+
+- Kartu **Hari libur** di **Pengaturan → Jam layanan, bursa & libur** punya tombol **Impor** dan **Ekspor**, seperti impor kata terlarang.
+- **Impor:** unduh template Excel, isi kolom Tanggal, Nama hari libur, dan Jenis (Libur nasional, Cuti bersama, atau Libur bursa), lalu unggah file .xlsx atau .csv, maksimal 500 baris. Lembar kedua template berisi petunjuk pengisian. Pratinjau menunjukkan setiap baris sebelum disimpan. Tanggal yang sudah ada diperbarui, dan baris yang tidak valid dilewati. Setiap impor tercatat di Jejak Audit (`holiday.import`).
+- **Ekspor:** mengunduh daftar libur tahun yang sedang dibuka dalam format yang sama dengan template.
+- **Cara pasang:** langkah update biasa.
+
 ### Daftar hari libur tanpa data bawaan (migrasi `0234`)
 
 - Libur 2026–2027 yang dulu terisi otomatis saat pemasangan dihapus. Daftar **Hari libur** sekarang hanya berisi libur yang ditambahkan atau diubah staf dari Hub.
