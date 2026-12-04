@@ -1,15 +1,29 @@
 begin;
 select plan(30);
 
+select is((select count(*)::integer from cs.holidays where updated_by is null), 0,
+  'Tidak ada hari libur bawaan; daftar libur diisi staf dari Hub');
+delete from cs.holidays;
+insert into cs.holidays (day, name, kind) values
+  ('2026-03-18', 'Cuti bersama Hari Suci Nyepi', 'collective_leave'),
+  ('2026-03-19', 'Hari Suci Nyepi (Tahun Baru Saka 1948)', 'national'),
+  ('2026-03-20', 'Cuti bersama Idulfitri 1447 H', 'collective_leave'),
+  ('2026-03-21', 'Idulfitri 1447 H', 'national'),
+  ('2026-03-22', 'Idulfitri 1447 H', 'national'),
+  ('2026-03-23', 'Cuti bersama Idulfitri 1447 H', 'collective_leave'),
+  ('2026-03-24', 'Cuti bersama Idulfitri 1447 H', 'collective_leave'),
+  ('2026-12-24', 'Cuti bersama Kelahiran Yesus Kristus', 'collective_leave'),
+  ('2026-12-25', 'Kelahiran Yesus Kristus', 'national'),
+  ('2026-12-31', 'Libur bursa akhir tahun', 'exchange'),
+  ('2027-01-01', 'Tahun Baru 2027 Masehi', 'national'),
+  ('2027-01-05', 'Isra Mikraj Nabi Muhammad SAW', 'national');
+
 select ok(cs.is_business_day('2026-11-02'), 'Senin biasa adalah hari kerja');
 select ok(not cs.is_business_day('2026-10-31'), 'Sabtu bukan hari kerja walaupun CS buka');
 select ok(not cs.is_business_day('2026-03-21'), 'Idulfitri bukan hari kerja');
 select ok(not cs.is_business_day('2026-03-23'), 'Cuti bersama bukan hari kerja');
 select ok(not cs.is_business_day('2026-12-31'), 'Libur bursa akhir tahun bukan hari kerja');
-select is((select count(*)::integer from cs.holidays where day between '2026-01-01' and '2026-12-31'), 26,
-  'Kalender 2026: 17 libur nasional, 8 cuti bersama, 1 libur bursa');
-select is((select count(*)::integer from cs.holidays where day between '2027-01-01' and '2027-12-31'), 27,
-  'Kalender 2027: 18 libur nasional, 8 cuti bersama, 1 libur bursa');
+select ok(cs.is_business_day('2027-01-04'), 'Hari tanpa libur di daftar tetap hari kerja');
 
 select is(cs.regulatory_deadline('2026-10-30 10:00+07', 5), '2026-11-06 23:59:59.999999+07'::timestamptz,
   'Hari penerimaan = hari ke-0; tenggat akhir hari kerja ke-5 pukul 23.59 WIB');

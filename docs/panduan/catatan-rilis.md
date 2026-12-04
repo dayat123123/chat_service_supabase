@@ -6,6 +6,11 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 4 Desember 2026
 
+### Daftar hari libur tanpa data bawaan (migrasi `0234`)
+
+- Libur 2026–2027 yang dulu terisi otomatis saat pemasangan dihapus. Daftar **Hari libur** sekarang hanya berisi libur yang ditambahkan atau diubah staf dari Hub.
+- **Setelah update:** buka **Pengaturan → Jam layanan, bursa & libur**, lalu isi libur nasional dan cuti bersama (SKB 3 Menteri) serta libur bursa (BEI) untuk tahun ini dan tahun depan. Daftar ini dipakai untuk tutup layanan CS, tenggat pengaduan, sesi perdagangan, dan pemberitahuan libur ke nasabah. Selama daftarnya kosong, semua hari Senin–Jumat dianggap hari kerja dan tidak ada pemberitahuan libur.
+
 ### Pemberitahuan libur bursa ke nasabah (migrasi `0233`, Hub)
 
 - **Baru:** di hari bursa terakhir sebelum libur, pada pukul 16.30 WIB (bisa diatur), nasabah otomatis menerima notifikasi push, misalnya "Bursa libur Kamis, 24 Desember 2026 – Jumat, 25 Desember 2026. Cuti Bersama Natal, Natal. Perdagangan dibuka kembali Senin, 28 Desember 2026." Strip banner dengan isi yang sama tampil di aplikasi sampai bursa buka lagi.

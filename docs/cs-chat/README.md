@@ -79,7 +79,7 @@ Migrasi: `0026_care_cancel` (pembersihan), `0027_cs_foundation`, `0028_cs_sessio
 | `agent_notes` | Catatan internal per tiket atau per nasabah, append-only, **terpisah dari `messages`**. Catatan serah terima transfer ikut disimpan di sini |
 | `quick_replies` | Balasan cepat pribadi/tim/global |
 | `cs_settings`, `cs_settings_history` | Pengaturan berversi (jam layanan, mode penugasan, batas, pesan otomatis ID/EN) |
-| `holidays` | Kalender libur 2026–2027 (nasional, cuti bersama, libur bursa) |
+| `holidays` | Kalender libur (nasional, cuti bersama, libur bursa), diisi staf dari Hub; tanpa data bawaan sejak 0234 |
 | `cs_audit_log` | Audit append-only semua aksi CS, super admin, dan kepatuhan (partisi bulanan) |
 | `compliance_reviews` | Tinjauan kepatuhan per kasus (putusan + catatan), append-only |
 | `policy_confirmations` | Konfirmasi kepatuhan per versi pengaturan kebijakan, append-only |
