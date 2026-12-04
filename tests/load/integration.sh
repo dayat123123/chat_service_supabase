@@ -11,7 +11,7 @@ STOCK="${ROOM_CODE:-LTHOT}"
 SUPER=5e000000-0000-4000-8000-0000000000c2
 sql "select 1 from cs.agents where user_id = '$SUPER' and 'cs_super_admin' = any (roles) and disabled_at is null" | grep -q 1 \
   || { echo "smoke-cs test super admin ($SUPER) not found; run make smoke-cs once." >&2; exit 2; }
-SUP_JWT=$(staff_jwt "$SUPER" 1800)
+SUP_JWT=$(staff_jwt "$SUPER" 1800 aal2)
 rpc_cs() { curl -sS -X POST "$API/rest/v1/rpc/$1" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $SUP_JWT" \
   -H 'Content-Type: application/json' -H 'Content-Profile: cs_api' -d "$2"; }
 

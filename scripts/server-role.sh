@@ -58,17 +58,28 @@ if [ -z "$choice" ]; then
   choice=${choice:-$default}
 fi
 
-if [ "$current" = db ] && [ "$choice" != 2 ]; then
+unset_db_sizing() {
   for key in DB_LISTEN_ADDR DB_PUBLISH_PORT DB_CPUS DB_MEMORY DB_SHARED_BUFFERS DB_EFFECTIVE_CACHE_SIZE; do
     env_unset "$key"
   done
-fi
+}
 
 case "$choice" in
   1)
+    mem=$(mem_mb)
+    db_mem=$(( mem * 35 / 100 ))
+    [ "$db_mem" -ge 2048 ] || db_mem=2048
+    db_cpus=$(( $(nproc) / 2 ))
+    [ "$db_cpus" -ge 2 ] || db_cpus=2
+    unset_db_sizing
     env_set SERVER_ROLE all
     env_unset DB_SERVER
+    env_set DB_CPUS "$db_cpus"
+    env_set DB_MEMORY "${db_mem}M"
+    env_set DB_SHARED_BUFFERS "$(( db_mem / 4 ))MB"
+    env_set DB_EFFECTIVE_CACHE_SIZE "$(( db_mem * 3 / 4 ))MB"
     ok "this server runs everything (application and database)"
+    ok "database gets ${db_cpus} of $(nproc) CPU and ${db_mem} MB of ${mem} MB RAM"
     ;;
   2)
     ip=$(lan_ip) || die "No office LAN IP (10.x, 172.16-31.x, 192.168.x) found on this server. The database server must be on the office LAN, not on a public IP."
@@ -107,6 +118,7 @@ case "$choice" in
     else
       warn "login not checked (tools image or password file missing); make up will report it"
     fi
+    unset_db_sizing
     env_set SERVER_ROLE app
     env_set DB_SERVER "$ip"
     ok "this server runs the application; the database is on $ip"

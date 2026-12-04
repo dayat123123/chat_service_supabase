@@ -34,7 +34,7 @@ sign_hs256() {
 staff_jwt() {
   local now
   now=$(date +%s)
-  sign_hs256 "{\"sub\":\"$1\",\"role\":\"authenticated\",\"aud\":\"authenticated\",\"aal\":\"aal1\",\"iat\":$now,\"exp\":$((now + ${2:-1800}))}"
+  sign_hs256 "{\"sub\":\"$1\",\"role\":\"authenticated\",\"aud\":\"authenticated\",\"aal\":\"${3:-aal1}\",\"iat\":$now,\"exp\":$((now + ${2:-1800}))}"
 }
 
 olt_social_token() {

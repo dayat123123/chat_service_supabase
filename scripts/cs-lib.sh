@@ -16,7 +16,7 @@ sign() {
 agent_jwt() {
   local now
   now=$(date +%s)
-  sign "{\"sub\":\"$1\",\"role\":\"authenticated\",\"aud\":\"authenticated\",\"aal\":\"aal1\",\"iat\":$now,\"exp\":$((now + ${2:-3600}))}"
+  sign "{\"sub\":\"$1\",\"role\":\"authenticated\",\"aud\":\"authenticated\",\"aal\":\"${3:-aal1}\",\"iat\":$now,\"exp\":$((now + ${2:-3600}))}"
 }
 
 ensure_agent() {

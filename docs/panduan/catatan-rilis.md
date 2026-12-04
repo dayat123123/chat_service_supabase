@@ -4,6 +4,19 @@ Langkah tambahan yang dibutuhkan saat memperbarui server ke rilis tertentu, terb
 
 Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
+## 4 Desember 2026
+
+### Database memakai core dan RAM sesuai ukuran server
+
+- **Latar belakang:** uji beban di server 4 core menunjukkan database adalah bagian pertama yang penuh. Batasnya 2 core, dan kedua core itu penuh di ±400 pengguna aktif. Sebelumnya batas 2 core ini tertulis mati di `docker/compose.yml`, jadi server yang lebih besar pun tidak bisa memberi database lebih banyak core.
+- **Sekarang:** batas CPU database diatur lewat `DB_CPUS` di `docker/.env`. Pilihan **1) Semua** di `make server-role` (Windows: `.\make.ps1 server-role`) mengisi angkanya otomatis sesuai mesin:
+  - CPU: setengah dari core server, minimal 2;
+  - RAM: 35% dari RAM server, minimal 2 GB;
+  - cache Postgres: ±25% dan ±75% dari RAM database.
+
+  Server baru yang dipasang dengan `server-install.sh` langsung mendapat angka ini.
+- **Server yang sudah terpasang:** tanpa langkah tambahan, angkanya tetap seperti sebelumnya (2 core, 2 GB). Untuk menyesuaikan dengan ukuran server, jalankan `make server-role`, pilih **1**, lalu `make up` di luar jam ramai, karena **database di-restart sekali** (±20 detik). Jalankan lagi setiap kali CPU atau RAM server ditambah.
+
 ## 3 Desember 2026
 
 ### Cache Postgres diperbesar, dan database bisa dipindah ke server sendiri

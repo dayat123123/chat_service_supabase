@@ -295,16 +295,24 @@ function Invoke-ServerRole {
     Write-Host '    3) Application only, the database is on another server'
     $choice = Read-Host "  Choose [$default]"
     if (-not $choice) { $choice = $default }
-    if ($ServerRole -eq 'db' -and $choice -ne '2') {
-        foreach ($key in @('DB_LISTEN_ADDR', 'DB_PUBLISH_PORT', 'DB_CPUS', 'DB_MEMORY', 'DB_SHARED_BUFFERS', 'DB_EFFECTIVE_CACHE_SIZE')) {
-            Remove-EnvValue $key
-        }
-    }
+    $sizingKeys = @('DB_LISTEN_ADDR', 'DB_PUBLISH_PORT', 'DB_CPUS', 'DB_MEMORY', 'DB_SHARED_BUFFERS', 'DB_EFFECTIVE_CACHE_SIZE')
     switch ($choice) {
         '1' {
+            $memBytes = [int64](& docker info --format '{{.MemTotal}}')
+            $cpus = [int](& docker info --format '{{.NCPU}}')
+            if ($LASTEXITCODE -ne 0 -or $memBytes -le 0) { throw 'docker info failed; start Docker first.' }
+            $memMb = [int][math]::Floor($memBytes / 1MB)
+            $dbMem = [math]::Max(2048, [int][math]::Floor($memMb * 35 / 100))
+            $dbCpus = [math]::Max(2, [int][math]::Floor($cpus / 2))
+            foreach ($key in $sizingKeys) { Remove-EnvValue $key }
             Set-EnvValue 'SERVER_ROLE' 'all'
             Remove-EnvValue 'DB_SERVER'
+            Set-EnvValue 'DB_CPUS' "$dbCpus"
+            Set-EnvValue 'DB_MEMORY' "${dbMem}M"
+            Set-EnvValue 'DB_SHARED_BUFFERS' "$([int][math]::Floor($dbMem / 4))MB"
+            Set-EnvValue 'DB_EFFECTIVE_CACHE_SIZE' "$([int][math]::Floor($dbMem * 3 / 4))MB"
             Write-Host '  ok  this server runs everything (application and database)' -ForegroundColor Green
+            Write-Host "  ok  database gets $dbCpus of $cpus CPU and $dbMem MB of $memMb MB available to Docker" -ForegroundColor Green
         }
         '2' {
             $ip = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
@@ -348,6 +356,7 @@ function Invoke-ServerRole {
             } else {
                 Write-Warning 'login not checked (tools image or password file missing); up will report it'
             }
+            foreach ($key in $sizingKeys) { Remove-EnvValue $key }
             Set-EnvValue 'SERVER_ROLE' 'app'
             Set-EnvValue 'DB_SERVER' $ip
             Write-Host "  ok  this server runs the application; the database is on $ip" -ForegroundColor Green
