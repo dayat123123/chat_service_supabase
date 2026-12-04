@@ -44,7 +44,7 @@ Pegangan rapat go-live bersama vendor IT, tim OLT, tim aplikasi, dan Kepatuhan. 
 
 - [ ] Dokumen hukum (S&K, Pedoman Komunitas, Kebijakan Privasi) diterbitkan; dokumen wajib setuju ditentukan
 - [ ] Kata terlarang dan kebijakan konten ditinjau
-- [ ] Kalender libur bursa tahun ini dan tahun depan diverifikasi
+- [ ] Daftar hari libur tahun ini dan tahun depan diisi di **Pengaturan → Jam layanan, bursa & libur** (libur nasional dan cuti bersama dari SKB 3 Menteri, libur bursa dari BEI). Daftar ini kosong saat server baru dipasang
 - [ ] Retensi arsip regulator ditetapkan; jam layanan dan pesan otomatis CS disetujui
 - [ ] Staf CS, Kepatuhan, dan moderator sudah dilatih dengan Panduan Hub
 

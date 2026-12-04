@@ -2,7 +2,13 @@ begin;
 select plan(29);
 
 update cs.cs_settings set value = '100000' where key = 'integration.broadcast_batch_size';
-delete from cs.holidays where day between '2026-12-07' and '2026-12-11';
+delete from cs.holidays;
+insert into cs.holidays (day, name, kind) values
+  ('2026-12-24', 'Cuti bersama Kelahiran Yesus Kristus', 'collective_leave'),
+  ('2026-12-25', 'Kelahiran Yesus Kristus', 'national'),
+  ('2026-12-31', 'Libur bursa akhir tahun', 'exchange'),
+  ('2027-01-01', 'Tahun Baru 2027 Masehi', 'national'),
+  ('2027-01-05', 'Isra Mikraj Nabi Muhammad SAW', 'national');
 delete from private.holiday_notices;
 
 select tests.create_user('hn_ani') as ani \gset
