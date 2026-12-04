@@ -366,7 +366,7 @@ Menu **Pengaturan** hanya untuk Super Admin. Setiap perubahan tercatat di Jejak 
 | **Layanan CS** | **Akun CS** | Tambah akun staf, peran, tim, batas tiket, izin, reset password, nonaktifkan | Staf baru, pindah tugas, lupa password, staf keluar |
 | | **Quick reply** | Balasan cepat untuk semua CS | Jawaban baku baru atau berubah |
 | | **Label tiket** | Daftar label yang dipasang CS pada tiket (nama, warna, aktif, urutan) | Pengelompokan kasus baru untuk laporan |
-| | **Jam layanan & libur** | Jam buka CS (WIB) dan hari libur | Awal tahun, perubahan jam kerja |
+| | **Jam layanan, bursa & libur** | Jam buka CS (WIB), sesi perdagangan bursa, dan hari libur | Awal tahun, perubahan jam kerja atau jadwal BEI |
 | | **Pesan otomatis** | Pesan sistem ke nasabah (ID/EN) | Mengubah kata-kata pesan sistem |
 | | **Penugasan, tiket & alert** | Mode penugasan, lepas otomatis, tutup otomatis, batas alert | Mengatur alur kerja tim |
 | **Persetujuan** | **Aturan empat mata** | Empat mata Komunitas, kebijakan konten, dan notifikasi info Banner & Popup | Jarang; atas permintaan Kepatuhan |
@@ -425,9 +425,10 @@ Menu **Pengaturan** hanya untuk Super Admin. Setiap perubahan tercatat di Jejak 
 - Atur urutan dengan tombol panah; urutan ini dipakai di menu label pada tiket.
 - Kolom **Dipakai** menunjukkan jumlah tiket yang berlabel tersebut. Setiap simpan dan perubahan urutan tercatat di Jejak Audit (dengan nilai sebelum dan sesudah).
 
-#### Jam layanan & libur, dan Pesan otomatis
+#### Jam layanan, bursa & libur, dan Pesan otomatis
 
 - **Jam layanan (WIB)**: atur **Buka**/**Tutup** per hari, lalu **Simpan jam layanan**. Di luar jam layanan nasabah menerima pesan otomatis.
+- **Sesi perdagangan bursa (WIB)**: jam sesi perdagangan per hari, paling banyak 3 sesi. Bawaannya Senin–Kamis 09.00–12.00 dan 13.30–15.50, Jumat 09.00–11.30 dan 14.00–15.50, Sabtu dan Minggu tanpa sesi. **Tambah sesi** atau ikon silang untuk menghapus, lalu **Simpan sesi perdagangan**. Jadwal ini dipakai untuk memantau kiriman harga intraday dan order dari OLT: saat istirahat siang, di luar sesi, dan pada hari libur, **Kesehatan sistem** tidak memberi peringatan data berhenti. Ubah bila BEI mengganti jadwal perdagangan.
 - **Hari libur**: **Libur nasional** dan **Cuti bersama** menutup layanan CS. **Libur bursa** hanya menutup pasar; layanan CS tetap buka. Periksa kalender tahun berikutnya sebelum pergantian tahun.
 - **Pesan otomatis**: ubah teks Bahasa Indonesia dan Bahasa Inggris. Variabel dalam kurung kurawal diisi otomatis; hanya variabel yang sudah ada yang boleh dipakai. Setiap pesan sistem disimpan dalam kedua bahasa, jadi nasabah dan staf melihatnya mengikuti bahasa aplikasi atau Hub yang sedang dipakai (tanggal ikut diformat sesuai bahasa). Perubahan teks berlaku untuk pesan baru; pesan yang dibuat sebelum 6 Nov 2026 tetap dalam bahasa tiketnya.
 
@@ -888,7 +889,7 @@ Data harga dikirim OLT dengan API key berizin **Kirim harga harian** (Pengaturan
 
 Nasabah memasang alert dari halaman saham di aplikasi, lalu menerima notifikasi saat harga menyentuh kondisinya. Ada empat jenis: **Harga naik ke** (≥ target), **Harga turun ke** (≤ target), **Perubahan harian** (naik/turun N% dari penutupan sebelumnya), dan **Dari harga acuan** (bergerak N% dari harga acuan pribadi, bawaannya harga saat alert dipasang). Setiap alert terpicu sekali, lalu bisa diaktifkan lagi oleh nasabah. Notifikasinya mengikuti preferensi **Pasar** dan jam tenang nasabah.
 
-- **Status data intraday**: kiriman terakhir dari OLT, jumlah saham hari ini, dan hitungan batch, baris, baris tidak valid, dan alert terpicu hari ini. OLT mengirim cuplikan harga setiap 30 detik selama jam bursa. Bila tidak ada kiriman lebih dari batas data basi (bawaan 3 menit) di jam bursa, halaman ini dan **Kesehatan sistem** menampilkan peringatan dan alert tidak dinilai sampai data masuk lagi; hubungi tim OLT.
+- **Status data intraday**: kiriman terakhir dari OLT, jumlah saham hari ini, dan hitungan batch, baris, baris tidak valid, dan alert terpicu hari ini. OLT mengirim cuplikan harga setiap 30 detik selama sesi perdagangan. Bila tidak ada kiriman lebih dari batas data basi (bawaan 3 menit) di dalam sesi, halaman ini dan **Kesehatan sistem** menampilkan peringatan dan alert tidak dinilai sampai data masuk lagi; hubungi tim OLT. Saat istirahat siang atau bursa tutup, halaman ini hanya menulis kapan sesi berikutnya dimulai.
 - **Ringkasan**: alert aktif, nasabah, saham, terpicu hari ini dan 7 hari, kedaluwarsa, dan dibatalkan karena aksi korporasi, serta saham yang paling banyak dipasangi alert.
 - **Aksi korporasi**: bila harga acuan bursa sebuah saham berubah jauh dari penutupan kemarin (≥ ambang lonjakan Jejak ide, bawaan 45%), misalnya karena stock split, alert lama saham itu dibatalkan otomatis dan nasabahnya diberi tahu untuk memasang ulang. Saham yang sedang ditinjau di **Jejak ide → Lonjakan harga** juga tidak dinilai sampai ditinjau.
 - **Pengaturan** (Super Admin, terkunci): aktif/mati (bawaan **mati**), maks. alert aktif per nasabah (20), maks. alert aktif per saham (5), maks. saham berbeda yang bisa dipasangi alert per nasabah (10), pilihan masa berlaku (7, 30, 90 hari; bisa ditambah 180), batas data basi (3 menit), retensi riwayat alert (90 hari), dan saham yang dikecualikan. Semua perubahan tercatat di Jejak Audit.

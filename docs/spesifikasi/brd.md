@@ -742,7 +742,7 @@ Nilai berikut adalah bawaan di kode per migrasi `0188`. Kolom "Diatur dari" menu
 | ATR-43 | Pengaduan tamu: nama 2–60 karakter, Login ID opsional maks. 50, cerita 10–1.000 karakter; per perangkat 3 per jam dan 10 per hari; per Login ID 5 per hari; pesan tamu 20 per menit; sesi 24 jam | Super Admin (saklar Pengaduan tanpa login) |
 | ATR-44 | Label tiket: nama maks. 30 karakter, unik, 5 warna, maks. 50 aktif, maks. 5 per tiket. Balasan cepat: judul 80, isi 2.000, maks. 50 pribadi per agen | Super Admin / agen |
 | ATR-45 | Topik: sampai 8 pertanyaan awal (jawaban maks. 200 karakter), sampai 6 saran balasan (maks. 40 karakter), SOP maks. 4.000 karakter, deskripsi maks. 120 karakter | Pusat Bantuan / Super Admin |
-| ATR-46 | Libur nasional dan cuti bersama menutup layanan CS; libur bursa hanya menutup pasar. Hari kerja = Senin–Jumat yang bukan hari libur (WIB) | Super Admin → Jam layanan & libur |
+| ATR-46 | Libur nasional dan cuti bersama menutup layanan CS; libur bursa hanya menutup pasar. Hari kerja = Senin–Jumat yang bukan hari libur (WIB) | Super Admin → Jam layanan, bursa & libur |
 
 ### 10.5 Pusat Bantuan
 

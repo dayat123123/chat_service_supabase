@@ -78,7 +78,8 @@ select is((select report_state from private.trade_orders where order_ref = repea
 update cs.cs_settings set value = 'true' where key = 'trade_share.enabled';
 
 select is(exists (select 1 from private.health_checks_trade_ingest() where key = 'trade_ingest:no_sync'),
-  cs.is_market_hours(now()), 'OLT yang belum pernah sinkron memicu alert di jam bursa');
+  cs.market_feed_overdue(null, private.setting_num('health.trade_ingest_sync_minutes', 10)::integer, now()),
+  'OLT yang belum pernah sinkron memicu alert di sesi perdagangan');
 update private.trade_ingest_state set last_sync_at = now() where singleton;
 select ok(not exists (select 1 from private.health_checks_trade_ingest() where key = 'trade_ingest:no_sync'),
   'Alert sinkron hilang setelah OLT mengambil daftar trader');

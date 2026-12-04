@@ -6,6 +6,23 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 4 Desember 2026
 
+### Sesi perdagangan bursa (migrasi `0231`, Hub)
+
+- **Latar belakang:** Kesehatan sistem dan tab **Komunitas → Alert harga** memberi peringatan "Harga intraday berhenti masuk" saat istirahat siang. Pemeriksaan data dari OLT menganggap bursa buka tanpa putus dari 09.00 sampai 16.00.
+- **Sekarang:** ada pengaturan baru **Pengaturan → Jam layanan, bursa & libur → Sesi perdagangan bursa (WIB)**, khusus Super Admin. Sesi diatur per hari, paling banyak 3 sesi per hari. Bawaannya:
+  - Senin–Kamis: 09.00–12.00 dan 13.30–15.50;
+  - Jumat: 09.00–11.30 dan 14.00–15.50;
+  - Sabtu dan Minggu: tanpa sesi.
+
+  Hari libur di daftar libur yang sama tidak punya sesi. Cocokkan jadwal ini dengan jadwal BEI yang berlaku setelah update.
+- **Yang berubah:**
+  - alert `market_quotes:stale` (harga intraday) dan `trade_ingest:no_sync` (sinkron trader Berbagi Trade) hanya muncul di dalam sesi;
+  - hitungan menitnya dimulai dari kiriman terakhir atau dari jam mulai sesi, mana yang lebih akhir, jadi alert tidak langsung muncul begitu sesi II dibuka;
+  - tab **Alert harga** menulis "Bursa sedang istirahat. Sesi berikutnya mulai 14.00 WIB" atau "Bursa sedang tutup. Buka lagi …" sebagai ganti peringatan.
+- **Tidak berubah:** prioritas tiket "masalah transaksi" tetap memakai jam bursa 09.00–16.00 (`market.hours`), termasuk saat istirahat.
+- **Untuk tim OLT:** pengirim harga intraday boleh berhenti saat istirahat siang ([harga-pasar.md](../integration/harga-pasar.md) bagian 5).
+- **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`, atau `.\make.ps1 up` di Windows). Tidak ada restart database.
+
 ### Database memakai core dan RAM sesuai ukuran server
 
 - **Latar belakang:** uji beban di server 4 core menunjukkan database adalah bagian pertama yang penuh. Batasnya 2 core, dan kedua core itu penuh di ±400 pengguna aktif. Sebelumnya batas 2 core ini tertulis mati di `docker/compose.yml`, jadi server yang lebih besar pun tidak bisa memberi database lebih banyak core.
