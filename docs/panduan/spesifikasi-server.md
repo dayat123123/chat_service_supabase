@@ -18,7 +18,8 @@ Kebutuhan server untuk menjalankan server sosial dan Rendezvous Hub. Untuk vendo
 
 Alasan produksi awal 16 vCPU / 32 GB:
 
-- RAM di luar batas container dipakai Postgres sebagai cache data, yang paling berpengaruh ke kecepatan. Dengan RAM lebih besar, naikkan juga `DB_MEMORY` di `docker/.env`.
+- RAM di luar batas container dipakai Postgres sebagai cache data, yang paling berpengaruh ke kecepatan. Dengan RAM lebih besar, naikkan juga `DB_MEMORY` di `docker/.env`, bersama `DB_SHARED_BUFFERS` (±25% dari `DB_MEMORY`) dan `DB_EFFECTIVE_CACHE_SIZE` (±75%). Contoh untuk `DB_MEMORY=8G`: `DB_SHARED_BUFFERS=2GB`, `DB_EFFECTIVE_CACHE_SIZE=6GB`.
+- Untuk server database terpisah (peran **Database saja**), ketiga nilai itu dihitung otomatis dari RAM server. Lihat [skalabilitas.md](skalabilitas.md#database-di-server-sendiri).
 - Tidak semua container memakai batasnya bersamaan, jadi 16 vCPU sudah longgar.
 - Database dan Realtime sensitif terhadap kecepatan disk, karena itu NVMe.
 

@@ -19,7 +19,8 @@ export class Api {
     return Object.assign(h, extra);
   }
 
-  track(res, name) {
+  track(res, name, optional = false) {
+    if (optional && res.status === 404) return res;
     if (res.status === 429 || (res.body && String(res.body).includes('rate_limited'))) rateLimited.add(1, { name });
     else if (res.status >= 400 || res.status === 0) apiErrors.add(1, { name, status: String(res.status) });
     if (res.status === 504 && res.body && String(res.body).includes('PGRST003')) poolTimeouts.add(1, { name });
@@ -41,10 +42,11 @@ export class Api {
   async rpc(fn, args = {}, opts = {}) {
     const name = opts.name || fn;
     const params = { headers: this.headers(opts.headers || {}), tags: Object.assign({ name }, opts.tags || {}) };
+    if (opts.optional) params.responseCallback = http.expectedStatuses({ min: 200, max: 299 }, 404);
     const res = opts.get
       ? await http.asyncRequest('GET', `${this.base}/rest/v1/rpc/${fn}?${Object.entries(args).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`, null, params)
       : await http.asyncRequest('POST', `${this.base}/rest/v1/rpc/${fn}`, JSON.stringify(args), params);
-    return this.track(res, name);
+    return this.track(res, name, opts.optional);
   }
 
   async rest(method, path, body, opts = {}) {

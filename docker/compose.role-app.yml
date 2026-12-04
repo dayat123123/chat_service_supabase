@@ -1,0 +1,32 @@
+# SERVER_ROLE=app: the database runs on another server (DB_SERVER). The local `db` service becomes a
+# TCP forwarder to it, so every client keeps using db:5432 and nothing else changes. The old db-data
+# volume stays untouched on this server as a fallback. See docs/panduan/skalabilitas.md.
+
+services:
+  db:
+    image: alpine/socat:1.8.0.3@sha256:beb4a68d9e4fe6b0f21ea774a0fde6c31f580dde6368939ed70100c5385b015e
+    networks: [data, egress]
+    cap_add: !reset []
+    shm_size: !reset null
+    stop_grace_period: !reset null
+    tmpfs: !reset []
+    configs: !reset []
+    secrets: !reset []
+    volumes: !reset []
+    entrypoint: !reset null
+    environment: !override {}
+    command: !override
+      - "TCP-LISTEN:5432,fork,reuseaddr,keepalive"
+      - "TCP:${DB_SERVER:?SERVER_ROLE=app needs DB_SERVER in docker/.env (run: make server-role)}:${DB_SERVER_PORT:-5432},keepalive,connect-timeout=5"
+    healthcheck: !override
+      test: ["CMD", "nc", "-z", "-w", "3", "${DB_SERVER}", "${DB_SERVER_PORT:-5432}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy: !override
+      resources:
+        limits: {cpus: "0.5", memory: 64M, pids: 256}
+
+  sentinel:
+    environment:
+      DISKS: storage=/mnt/disks/storage,backup=/mnt/disks/backup,backup-repo=/mnt/disks/backup-repo

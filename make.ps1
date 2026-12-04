@@ -25,7 +25,7 @@ param(
                  'smoke-cs', 'cs-race', 'cs-demo',
                  'cs-staff', 'cs-bootstrap-admin', 'cs-mfa-reset', 'cs-console-react', 'test-cs-console', 'e2e-cs-console',
                  'testkit', 'test-security', 'test-zap', 'scan-deps', 'load-test', 'load-integration', 'chaos-test', 'loadtest-cleanup',
-                 'prune-images')]
+                 'prune-images', 'server-role')]
     [string]$Target = 'help',
     [Alias('Profile')]
     [ValidateSet('dev', 'single', 'cluster')]
@@ -85,6 +85,13 @@ $Compose = switch ($DeployProfile) {
 }
 if ($DummyOlt) { $Compose += @('-f', 'docker/compose.dummy-olt.yml') }
 if ($Cs -and $DeployProfile -ne 'dev') { $Compose += @('-f', 'docker/compose.cs.yml') }
+$envRole = if (Test-Path -LiteralPath $EnvFile) { Select-String -LiteralPath $EnvFile -Pattern '^SERVER_ROLE=(.*)$' | Select-Object -Last 1 }
+$ServerRole = if ($envRole) { $envRole.Matches[0].Groups[1].Value.Trim('"').Trim() } else { '' }
+if (-not $ServerRole) { $ServerRole = 'all' }
+if ($ServerRole -cnotin @('all', 'db', 'app')) { throw 'SERVER_ROLE in docker/.env must be all, db, or app (run: .\make.ps1 server-role)' }
+if ($ServerRole -ne 'all' -and $DeployProfile -eq 'cluster') { throw "SERVER_ROLE=$ServerRole is not supported with the cluster profile" }
+if ($ServerRole -eq 'db') { $Compose += @('-f', 'docker/compose.role-db.yml') }
+if ($ServerRole -eq 'app') { $Compose += @('-f', 'docker/compose.role-app.yml') }
 if ($DeployProfile -eq 'dev' -or $Cs) { $Compose += @('--profile', 'cs') }
 $DummyCompose = @('compose', '-f', 'docker/compose.yml', '-f', 'docker/compose.dev.yml', '-f', 'docker/compose.dummy-olt.yml',
                   '--profile', 'cs')
@@ -241,6 +248,115 @@ function Get-ResticArgs {
     return $resticArgs
 }
 
+function Set-EnvValue {
+    param([string]$Key, $Value)
+    $path = Join-Path $PSScriptRoot $EnvFile
+    $lines = [Collections.Generic.List[string]]::new()
+    $done = $false
+    foreach ($line in [IO.File]::ReadAllLines($path)) {
+        if ($line -match "^$Key=") {
+            if (-not $done -and $null -ne $Value) { $lines.Add("$Key=$Value") }
+            $done = $true
+        } else { $lines.Add($line) }
+    }
+    if (-not $done -and $null -ne $Value) { $lines.Add("$Key=$Value") }
+    [IO.File]::WriteAllText($path, (($lines -join "`n") + "`n"))
+}
+
+function Remove-EnvValue {
+    param([string]$Key)
+    Set-EnvValue $Key $null
+}
+
+function Test-PrivateIPv4 {
+    param([string]$Address)
+    if ($Address -notmatch '^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$') { return $false }
+    $parts = 1..4 | ForEach-Object { [int]$Matches[$_] }
+    if ($parts | Where-Object { $_ -gt 255 }) { return $false }
+    return ($parts[0] -eq 10) -or ($parts[0] -eq 172 -and $parts[1] -ge 16 -and $parts[1] -le 31) -or
+           ($parts[0] -eq 192 -and $parts[1] -eq 168)
+}
+
+function Test-TcpPort {
+    param([string]$Address, [int]$Port)
+    $client = [Net.Sockets.TcpClient]::new()
+    try { return $client.ConnectAsync($Address, $Port).Wait(5000) -and $client.Connected }
+    catch { return $false }
+    finally { $client.Dispose() }
+}
+
+function Invoke-ServerRole {
+    if (-not (Test-Path -LiteralPath $EnvFile)) { throw 'docker/.env is missing. Run: .\make.ps1 gen-secrets' }
+    $default = switch ($ServerRole) { 'db' { '2' } 'app' { '3' } default { '1' } }
+    Write-Host ''
+    Write-Host '  What does this server run?'
+    Write-Host '    1) Everything: application and database (choose this when you have one server)'
+    Write-Host '    2) Database only'
+    Write-Host '    3) Application only, the database is on another server'
+    $choice = Read-Host "  Choose [$default]"
+    if (-not $choice) { $choice = $default }
+    if ($ServerRole -eq 'db' -and $choice -ne '2') {
+        foreach ($key in @('DB_LISTEN_ADDR', 'DB_PUBLISH_PORT', 'DB_CPUS', 'DB_MEMORY', 'DB_SHARED_BUFFERS', 'DB_EFFECTIVE_CACHE_SIZE')) {
+            Remove-EnvValue $key
+        }
+    }
+    switch ($choice) {
+        '1' {
+            Set-EnvValue 'SERVER_ROLE' 'all'
+            Remove-EnvValue 'DB_SERVER'
+            Write-Host '  ok  this server runs everything (application and database)' -ForegroundColor Green
+        }
+        '2' {
+            $ip = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
+                ForEach-Object { $_.IPv4Address.IPAddress } | Where-Object { Test-PrivateIPv4 $_ } | Select-Object -First 1
+            if (-not $ip) { throw 'No office LAN IP (10.x, 172.16-31.x, 192.168.x) found on this server. The database server must be on the office LAN, not on a public IP.' }
+            $memBytes = [int64](& docker info --format '{{.MemTotal}}')
+            $cpus = [int](& docker info --format '{{.NCPU}}')
+            if ($LASTEXITCODE -ne 0 -or $memBytes -le 0) { throw 'docker info failed; start Docker first.' }
+            $memMb = [int][math]::Floor($memBytes / 1MB)
+            $dbMem = [int][math]::Floor($memMb * 3 / 4)
+            Set-EnvValue 'SERVER_ROLE' 'db'
+            Remove-EnvValue 'DB_SERVER'
+            Set-EnvValue 'DB_LISTEN_ADDR' $ip
+            Set-EnvValue 'DB_PUBLISH_PORT' '5432'
+            Set-EnvValue 'DB_CPUS' "$cpus"
+            Set-EnvValue 'DB_MEMORY' "${dbMem}M"
+            Set-EnvValue 'DB_SHARED_BUFFERS' "$([int][math]::Floor($dbMem / 4))MB"
+            Set-EnvValue 'DB_EFFECTIVE_CACHE_SIZE' "$([int][math]::Floor($dbMem * 3 / 4))MB"
+            Write-Host "  ok  this server runs only the database, reachable at ${ip}:5432 from the office LAN" -ForegroundColor Green
+            Write-Host "  ok  database memory: $dbMem MB of $memMb MB available to Docker, $cpus CPU" -ForegroundColor Green
+            Write-Host "  On the application server run: .\make.ps1 server-role (or make server-role), choose 3, and enter $ip"
+        }
+        '3' {
+            $previous = Get-EnvValue 'DB_SERVER'
+            $ip = Read-Host "  IP of the database server (for example 192.168.0.240)$(if ($previous) { " [$previous]" })"
+            if (-not $ip) { $ip = $previous }
+            if (-not (Test-PrivateIPv4 $ip)) { throw "Enter the office LAN IP of the database server (10.x, 172.16-31.x, or 192.168.x): $ip" }
+            if (-not (Test-TcpPort $ip 5432)) {
+                throw "Cannot reach ${ip}:5432. Check that the database server is installed and running (make up there), that the IP is right, and that no firewall blocks port 5432."
+            }
+            Write-Host "  ok  port 5432 on $ip is reachable" -ForegroundColor Green
+            $password = Join-Path $PSScriptRoot 'docker/secrets/postgres_password'
+            & docker image inspect $ToolsImage *> $null
+            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $password)) {
+                & docker run --rm -e PGCONNECT_TIMEOUT=5 -v "${password}:/run/secrets/postgres_password:ro" --entrypoint sh $ToolsImage `
+                    -c "PGPASSWORD=`$(cat /run/secrets/postgres_password) psql -X -q -h $ip -U postgres -d postgres -tAc 'select 1'" *> $null
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Reached ${ip}:5432 but the login failed. Copy docker/secrets/ from this server to the database server before moving the data (docs/panduan/skalabilitas.md)."
+                }
+                Write-Host "  ok  logged in to the database on $ip with this server's password" -ForegroundColor Green
+            } else {
+                Write-Warning 'login not checked (tools image or password file missing); up will report it'
+            }
+            Set-EnvValue 'SERVER_ROLE' 'app'
+            Set-EnvValue 'DB_SERVER' $ip
+            Write-Host "  ok  this server runs the application; the database is on $ip" -ForegroundColor Green
+        }
+        default { throw 'Choose 1, 2, or 3' }
+    }
+    Write-Host '  Next: .\make.ps1 up (with the same -Profile and -Cs options as before)'
+}
+
 function Assert-Config {
     if (-not (Test-Path -LiteralPath $EnvFile)) {
         throw 'docker/.env is missing. Run: .\make.ps1 gen-secrets'
@@ -260,7 +376,10 @@ function Assert-Config {
         $placeholders | ForEach-Object { Write-Host $_.Line }
         throw 'docker/.env still contains CHANGE_ME.'
     }
-    if ($DeployProfile -ne 'dev') {
+    if ($ServerRole -eq 'app' -and -not (Get-EnvValue 'DB_SERVER')) {
+        throw 'SERVER_ROLE=app needs DB_SERVER in docker/.env. Run: .\make.ps1 server-role'
+    }
+    if ($DeployProfile -ne 'dev' -and $ServerRole -ne 'db') {
         foreach ($key in @('PROXY_DOMAIN', 'ACME_EMAIL')) {
             if (-not (Get-EnvValue $key)) { throw "Profile ${DeployProfile}: $key is required in docker/.env" }
         }
@@ -285,6 +404,7 @@ switch ($Target) {
   up            Build and start the stack, wait until healthy
   down          Stop all services (data is kept)
   prune-images  Remove old versions of this stack's images and build cache older than 7 days (up runs it; -NoPrune skips)
+  server-role   Choose what this server runs: everything, only the database, or the application with the database elsewhere
   logs          Follow logs (filter: -Service auth-bridge)
   ps            Service status
   reset         DELETE all volumes (DB & storage), then start again (-Yes)
@@ -359,6 +479,13 @@ switch ($Target) {
         if ($DeployProfile -eq 'cluster') {
             throw 'The cluster profile runs on a Swarm manager (Linux): make up PROFILE=cluster. See docs/panduan/skalabilitas.md.'
         }
+        if ($ServerRole -eq 'db') {
+            Invoke-Compose @('up', '-d', '--wait', '--wait-timeout', '900', '--remove-orphans', 'db')
+            Invoke-Compose @('ps')
+            $port = Get-EnvValue 'DB_PUBLISH_PORT'
+            Write-Host "Database server: Postgres on port $(if ($port) { $port } else { '5432' }) for the application server (role db)"
+            return
+        }
         $upArgs = @('up', '-d', '--build', '--wait', '--wait-timeout', '900', '--remove-orphans')
         if (-not $HubFound -and ($DeployProfile -eq 'dev' -or $Cs)) {
             if ($DeployProfile -ne 'dev') { throw "$HubMissing (needed for -Cs)" }
@@ -373,6 +500,7 @@ switch ($Target) {
     }
     'down' { Invoke-Compose @('--profile', 'admin', '--profile', 'cs', 'down') }
     'prune-images' { Invoke-PruneImages }
+    'server-role' { Invoke-ServerRole }
     'logs' {
         $logArgs = @('logs', '-f', '--tail=200')
         if ($Service) { $logArgs += $Service }
@@ -575,6 +703,7 @@ switch ($Target) {
     }
     'restore-pitr' {
         Assert-Config
+        if ($ServerRole -eq 'app') { throw "The database runs on $(Get-EnvValue 'DB_SERVER'). Run restore-pitr on that server (docs/panduan/skalabilitas.md)." }
         if (-not $At) { throw 'Specify the time: .\make.ps1 restore-pitr -At 2026-11-03T10:15:00+07:00 -Yes (or -At latest)' }
         if (-not $Yes) { throw 'The database contents will be replaced by the restore. Re-run with -Yes' }
         if (-not $env:RESTIC_REPOSITORY) { throw 'Set $env:RESTIC_REPOSITORY (s3:https://host/bucket/prefix or a local folder, e.g. backups\restic), $env:RESTIC_PASSWORD (or RESTIC_PASSWORD_FILE); for S3 also $env:AWS_ACCESS_KEY_ID, $env:AWS_SECRET_ACCESS_KEY' }

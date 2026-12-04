@@ -6,6 +6,20 @@ Rilis yang tidak tercantum di sini cukup mengikuti langkah update biasa.
 
 ## 3 Desember 2026
 
+### Cache Postgres diperbesar, dan database bisa dipindah ke server sendiri
+
+- **Cache Postgres:** sebelumnya Postgres hanya memakai 128 MB cache (`shared_buffers`) walau batas containernya 2 GB. Sekarang bawaannya 512 MB dan perkiraan cache sistem 1,5 GB, diatur lewat `DB_SHARED_BUFFERS` dan `DB_EFFECTIVE_CACHE_SIZE` di `docker/.env`. Kalau `DB_MEMORY` di server Anda lebih besar dari 2G, naikkan keduanya (±25% dan ±75% dari `DB_MEMORY`).
+- **Peran server:** perintah baru `make server-role` (Windows: `.\make.ps1 server-role`) dan pertanyaan pertama di `scripts/server-install.sh`: server menjalankan semua (bawaan), hanya database, atau hanya aplikasi dengan database di server lain. Server yang sudah terpasang otomatis tetap **Semua** dan tidak perlu diapa-apakan. Cara memindahkan database ada di [skalabilitas.md](skalabilitas.md#database-di-server-sendiri).
+- **Cara pasang:** langkah update biasa. **Database di-restart sekali** (±20 detik) karena pengaturan cache berubah, jadi jalankan `make up` di luar jam ramai.
+
+### Pemantauan kapasitas database (migrasi `0230`, Hub)
+
+- **Hub:** tab baru **Pengaturan → Sistem → Kesehatan sistem → Database** (Super Admin): ukuran database dan pertumbuhannya, grafik ukuran harian, 50 tabel terbesar, dan 20 query paling berat.
+- **Peringatan baru di Kesehatan sistem:** tabel di atas ±50 juta baris, tabel bertambah ≥ 5 GB dalam 7 hari, database bertambah ≥ 25% (minimal 2 GB) dalam 7 hari, dan autovacuum yang tertinggal. Semuanya tingkat peringatan, bukan kritis.
+- Ukuran tabel dicatat setiap jam oleh job `db-capacity-snapshot` (±30 ms per jalan). Grafik dan kolom pertumbuhan baru terisi setelah beberapa hari.
+- `pg_stat_statements` sudah aktif di image database, jadi **tidak perlu restart database**.
+- **Cara pasang:** langkah update biasa (`git pull --ff-only` di repo server dan Hub, lalu `make up`, atau `.\make.ps1 up` di Windows).
+
 ### Pantau otomatis saham dari watchlist (migrasi `0229`)
 
 - **Aplikasi:** pengguna bisa menyalakan "saham yang ditambahkan ke watchlist ikut dipantau" di pengaturan Komunitas & Privasi. Bawaannya mati, dan pilihannya tersimpan di server sehingga sama di semua perangkat.
